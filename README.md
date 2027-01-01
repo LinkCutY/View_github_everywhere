@@ -116,3 +116,9 @@ java --enable-native-access=ALL-UNNAMED -cp $classpath starflow.LiveModes
 - tests/starflow 包含离线回归测试、联网测试、界面预览和图标打包。
 
 验证环境为 Windows x64 和 Android 16 模拟器。DeepSeek 使用模拟响应测试请求构造、解析和缓存，未用真实付费密钥测试。离线测试还会对比每次模拟响应 100 毫秒时，20 个项目串行处理和整批预生成的耗时。该对比用于验证调度，不代表实际网络速度。
+
+## 许可证
+
+星流以 [GNU Affero 通用公共许可证第 3 版（AGPL-3.0）](LICENSE) 发布。分发修改后的版本，或将其作为网络服务提供给他人使用时，需要按该许可证提供对应的完整源码。
+
+`lib/` 目录中的第三方组件仍适用各自的许可证：Gson（Apache-2.0，见 `lib/GSON-LICENSE.txt`）、ONNX Runtime（MIT，见 `lib/translation/ORT-LICENSE.txt` 及 `ORT-ThirdPartyNotices.txt`）、OPUS-MT 英译中模型（Apache-2.0，见 `lib/translation/NOTICE.txt`）。
