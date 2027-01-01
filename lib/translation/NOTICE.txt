@@ -1,0 +1,11 @@
+星流 1.1 本地翻译组件
+
+英译中模型由 Helsinki-NLP 发布，使用 Xenova 提供的量化 ONNX 文件。
+https://huggingface.co/Helsinki-NLP/opus-mt-en-zh
+https://huggingface.co/Xenova/opus-mt-en-zh
+Model: OPUS-MT en-zh, Apache License 2.0
+The copy of the Apache 2.0 license is in ../GSON-LICENSE.txt.
+
+ONNX Runtime 1.22.0, Microsoft Corporation, MIT license.
+https://github.com/microsoft/onnxruntime/tree/v1.22.0
+See ORT-LICENSE.txt and ORT-ThirdPartyNotices.txt. The Windows subset omits platforms other than x64 Windows and debug symbols. Android native libraries are from the official AAR.

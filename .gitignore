@@ -1,0 +1,10 @@
+build/
+dist/
+.signing/
+*.jks
+*.p12
+*.keystore
+*.class
+*.log
+.idea/
+.vscode/
