@@ -4,7 +4,7 @@
 
 ## 安装
 
-- Windows 64 位用户解压整个 `StarFlow-Windows-x64-1.6.0.zip`，双击 `StarFlow/StarFlow.exe`。请保留旁边的 `app` 和 `runtime` 文件夹。包内已有 Java 运行环境，EXE 未进行商业代码签名。
+- Windows 64 位用户运行 [StarFlow-Setup-1.6.0.exe](https://github.com/LinkCutY/View_github_everywhere/releases/download/v1.6.0/StarFlow-Setup-1.6.0.exe) 安装包，按向导安装到当前用户目录，不需要管理员权限，完成后可从开始菜单或桌面启动。包内已有 Java 运行环境，安装程序未进行商业代码签名。可在“设置 → 应用”或开始菜单中卸载，卸载不会删除收藏、历史和设置。
 - Android 8.0 或更高版本可将 `StarFlow-Android-1.6.0.apk` 传到手机安装。本版 versionCode 为 7，可直接覆盖安装同一签名的 1.5.0。此包使用本地生成的应用签名，系统可能要求允许当前文件管理器安装应用。
 
 ## 使用
@@ -100,6 +100,8 @@ GitHub 收到检索词、仓库名、时间筛选和文档、图片请求。AI �
 ```
 
 构建输出在 dist 目录。若旧客户端还在运行，构建脚本会另存到带版本号的目录。打开新版前请关闭旧版。首次构建 APK 时在 .signing 下生成签名文件和随机密码，请私下备份整个目录。发布覆盖更新时需要同一签名。源码压缩包不含签名私钥。
+
+Windows 安装包由 NSIS 3 脚本 `installer/StarFlow.nsi` 生成：先完成 `-Target Windows` 构建得到 `dist/StarFlow` 应用目录，再安装 NSIS 3 并运行 `makensis installer\StarFlow.nsi`，输出 `dist/StarFlow-Setup-1.6.0.exe`。安装包只包含解压后的应用目录和 AGPL 许可证，不包含签名私钥。
 
 可选的联网测试会向 GitHub 请求两批数据并核验去重、比例及 README，无需 DeepSeek 密钥。
 
