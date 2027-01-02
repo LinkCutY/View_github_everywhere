@@ -1,9 +1,9 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.starflow.reader" android:versionCode="7" android:versionName="1.6.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.linkcuty.everywhere" android:versionCode="8" android:versionName="2.0.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
     <uses-permission android:name="android.permission.INTERNET"/>
-    <application android:label="星流" android:icon="@drawable/starflow" android:theme="@style/StarFlow"
+    <application android:label="GitHubEverywhere" android:icon="@drawable/everywhere" android:theme="@style/GitHubEverywhere"
         android:allowBackup="false" android:usesCleartextTraffic="false" android:enableOnBackInvokedCallback="true">
-        <activity android:name="starflow.MainActivity" android:exported="true"
+        <activity android:name="everywhere.MainActivity" android:exported="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

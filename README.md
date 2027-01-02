@@ -1,11 +1,13 @@
-# 星流 1.6.0 · 开源项目发现
+# GitHubEverywhere 2.0.0 · 开源项目发现
 
-星流是一款中文桌面和安卓应用。它直接连接 GitHub，按兴趣标签和最近浏览过的项目推荐公开仓库。使用时不需要自建服务器。点击项目链接时才会调用系统关联的 GitHub 客户端或浏览器。
+GitHubEverywhere 是一款中文桌面和安卓应用。它直接连接 GitHub，按兴趣标签和最近浏览过的项目推荐公开仓库。使用时不需要自建服务器。点击项目链接时才会调用系统关联的 GitHub 客户端或浏览器。
 
 ## 安装
 
-- Windows 64 位用户运行 [StarFlow-Setup-1.6.0.exe](https://github.com/LinkCutY/View_github_everywhere/releases/download/v1.6.0/StarFlow-Setup-1.6.0.exe) 安装包，按向导安装到当前用户目录，不需要管理员权限，完成后可从开始菜单或桌面启动。包内已有 Java 运行环境，安装程序未进行商业代码签名。可在“设置 → 应用”或开始菜单中卸载，卸载不会删除收藏、历史和设置。
-- Android 8.0 或更高版本可将 `StarFlow-Android-1.6.0.apk` 传到手机安装。本版 versionCode 为 7，可直接覆盖安装同一签名的 1.5.0。此包使用本地生成的应用签名，系统可能要求允许当前文件管理器安装应用。
+- Windows 64 位用户运行 [GitHubEverywhere-Setup-2.0.0.exe](https://github.com/LinkCutY/GitHubEverywhere/releases/download/v2.0.0/GitHubEverywhere-Setup-2.0.0.exe) 安装包，按向导安装到当前用户目录，不需要管理员权限，完成后可从开始菜单或桌面启动。包内已有 Java 运行环境，安装程序未进行商业代码签名。可在“设置 → 应用”或开始菜单中卸载，卸载不会删除收藏、历史和设置。
+- Android 8.0 或更高版本请下载 [GitHubEverywhere-Android-2.0.0.apk](https://github.com/LinkCutY/GitHubEverywhere/releases/download/v2.0.0/GitHubEverywhere-Android-2.0.0.apk)。本版应用标识为 `io.github.linkcuty.everywhere`，版本号为 2.0.0，版本代码为 8。系统可能要求允许文件管理器安装应用。
+
+**从 1.x 迁移**　两个平台的 2.0.0 都可以和旧版并存。请先保留旧版，打开旧版的“收藏 → 导出”，再到新版的“收藏 → 导入”选择同一份 Markdown，确认收藏数及标签。支持旧版导出文件内附的项目资料与中文摘要。历史、设置和密钥不会随文件迁移，DeepSeek 密钥需在新版设置中重新填写。
 
 ## 使用
 
@@ -27,15 +29,15 @@
 
 默认选择 Python、人工智能、开发工具，可在兴趣标签里更改。可从 13 类共 225 个预选话题中选择，支持最多 30 个标签，可输入“机器学习”等常用中文标签，也可以输入 GitHub 话题名。清空后按浏览偏好和热门程度推荐。
 
-每批以 20 个不同的项目为目标。选择标签后，优先展示 17 个与所选话题或编程语言匹配的项目，第 5、12、18 张优先展示其他项目。多个兴趣组交替出卡。排序会参考近期浏览、收藏、话题重合度、代码更新活跃度和星标数量。同一兴趣下，优先展示不同作者的作品。已经看过、收藏或屏蔽的项目会从新推荐候选中排除。遇到冷门标签、候选不足或接口限流，实际条数及比例可能变化。应用会提示请求失败或候选不足。只读搜索会缓存多余候选，并过滤归档、派生、没有可识别许可证等仓库。
+每批目标为 20 个项目。推荐从多个星标区间取候选，单独查找 1～99 星的仓库。选择兴趣后，每批随机安排约 2～7 个兴趣外项目，出现位置随批次变化。排序限制历史和收藏权重，近期看过的同类主题、同一作者及连续出现的相近项目会降权。冷门项目也可以出现在首页。推荐排除已浏览、已收藏和已屏蔽的项目。候选不足或接口限流时数量和比例会变化。
 
 ## 发现更多项目
 
 - **每日精选** 按设备本地日期加载，每天首次点开时结合所选话题、历史和收藏优选 10 个项目。优先选择没有在上一份精选和当前推荐列表出现的项目。结果会保存在本机，同一天再打开沿用原来的列表。更改标签、时间范围会重新选取，屏蔽会移除对应条目。若筛选后候选不足或 GitHub 限流，数量可能减少。
 - **随机漫游** 在 1～84 颗星的仓库中随机选择星标区间和结果页，再打乱展示顺序。这个模式保留屏蔽和时间筛选，选项目时不参考兴趣、浏览历史和收藏。点“随机漫游”可重新抽取。
-- **找相似** 在卡片封面右上角和项目详情页。星流提取仓库话题、名称和简介中的用途关键词，在 GitHub 查找相关仓库，再按功能重合度排序，排除原项目。点击返回可回到之前的列表。
+- **找相似** 在卡片封面右上角和项目详情页。GitHubEverywhere 提取仓库话题、名称和简介中的用途关键词，在 GitHub 查找相关仓库，再按功能重合度排序，排除原项目。点击返回可回到之前的列表。
 - **推荐理由** 位于卡片左上角。有共同话题时展示相关收藏或浏览过的项目，也会标注兴趣推荐和探索新领域。
-- **截图和 GIF** 自动从 README 提取，点图片可以放大。图像来自项目作者提供的文档，星流不会运行仓库中的代码。只读取支持的 GitHub 图片地址，限制为每张 8 MiB，优先选取演示图片，跳过徽章、小图标和超大画面。未找到合适图片时直接显示文字。默认预加载当前和后两张卡片的图片。
+- **截图和 GIF** 自动从 README 提取，点图片可以放大。图像来自项目作者提供的文档，GitHubEverywhere 不会运行仓库中的代码。只读取支持的 GitHub 图片地址，限制为每张 8 MiB，优先选取演示图片，跳过徽章、小图标和超大画面。未找到合适图片时直接显示文字。默认预加载当前和后两张卡片的图片。
 - **设置 → 外观与预览** 可选跟随系统、浅色、深色，切换后保存在本机。同一个面板可以关闭图片自动加载以节省流量。
 
 ## 搜索、筛选和屏蔽
@@ -51,7 +53,7 @@
 ## 收藏与词云
 
 - 在收藏顶部点“导出”，使用系统文件选择器保存 UTF-8 编码的 Markdown。导出范围为全部收藏，包含链接、已有的中文简介或摘要、星标、派生数量、时间和话题。文档注释内含离线恢复所需的项目资料，不含 API 密钥、屏蔽清单或浏览历史。
-- 点“导入”选择不超过 16 MB 的 Markdown 文件，支持标准的 GitHub 仓库链接和裸网址。按仓库全名忽略大小写去重，不覆盖已有收藏。导入星流导出的文件可以离线还原项目。普通链接会把对应的仓库名分批发给 GitHub 补充公开资料，文件正文不会发送。暂时缺少资料时会保留链接，可在收藏页点“补全资料”重试。
+- 点“导入”选择不超过 16 MB 的 Markdown 文件，支持标准的 GitHub 仓库链接和裸网址。按仓库全名忽略大小写去重，不覆盖已有收藏。导入 GitHubEverywhere 导出的文件可以离线还原项目。普通链接会把对应的仓库名分批发给 GitHub 补充公开资料，文件正文不会发送。暂时缺少资料时会保留链接，可在收藏页点“补全资料”重试。
 - “词云”按收藏项目统计每个 GitHub 话题，一项收藏的同一个标签只计一次。高频词字号更大。下面列出全部话题与数量，点词语或列表可筛选出对应的收藏，点“全部收藏”取消筛选。
 
 ## 自定义标签
@@ -62,7 +64,7 @@
 
 “能做什么”介绍项目接受哪些输入、完成什么操作以及用户得到的结果。有可靠用法时，下方的“举个例子”会展示一次具体操作。比如 Compiler Explorer 可以把源码和编译后的汇编指令并排显示，方便比较把 `x * 2` 改成 `x + x` 后指令有没有变化。
 
-没填密钥也能看功能说明。星流会先识别简介中写明的常见用途，用内置中文说明配上示例。对其他项目，在卡片或详情页停留约 0.65 秒后，它会尝试联网读取该项目的公开 README，在本机筛选和翻译功能、使用场景及示例。显示“正在读文档”时可以继续滚动。生成的说明会缓存在本机，仓库更新后重新提取。
+没填密钥也能看功能说明。GitHubEverywhere 会先识别简介中写明的常见用途，用内置中文说明配上示例。对其他项目，在卡片或详情页停留约 0.65 秒后，它会尝试联网读取该项目的公开 README，在本机筛选和翻译功能、使用场景及示例。显示“正在读文档”时可以继续滚动。生成的说明会缓存在本机，仓库更新后重新提取。
 
 并非每份文档都能提供具体用法。没有可靠例子时，卡片会省略示例框。文档缺失、请求失败或内容不足时，仍显示已有的简介或项目信息。“简介译文”只代表作者简介的中文翻译。
 
@@ -76,7 +78,7 @@
 
 1. 在“设置”中点“填写接口密钥”，粘贴自己的 [DeepSeek 接口密钥](https://platform.deepseek.com/api_keys) 并保存。密钥由本机系统保护，Windows 使用 DPAPI，安卓使用 Android Keystore 与 AES-GCM。可以随时更换或移除。
 2. 默认开启“整批预生成”。首次加载、搜索、换一批、更换标签、时间筛选和滑到底部追加时，会立即安排本批约 20 个项目的摘要。填写密钥或重启时也会补齐当前批次缺少的摘要。上方的“摘要 8/20”表示当前批次已有 8 份摘要，旁边的序号表示正在阅读第几个项目。
-   星流同时读取最多 4 份项目文档，并行生成最多 5 份摘要。优先处理当前卡片和接下来的项目。每份摘要完成后直接显示，其他卡片可继续浏览。后台处理不计入浏览历史。
+   GitHubEverywhere 同时读取最多 4 份项目文档，并行生成最多 5 份摘要。优先处理当前卡片和接下来的项目。每份摘要完成后直接显示，其他卡片可继续浏览。后台处理不计入浏览历史。
    每个项目单独请求中文简介、话题译名和约 240～280 字的中文说明。模型会先解释项目的核心功能和操作结果，再按资料给出使用例子。资料不足时可能较短。
 3. 如果已有的 AI 摘要仍然看不懂，点“讲具体点”。确认后会把该项目的旧摘要和公开资料发给 DeepSeek，请它换一个场景解释。重新生成会再次计费，成功后替换旧摘要，失败时保留原文。
 4. **整批模式会为未读项目调用接口。** 费用由自己的 DeepSeek 账户承担，取决于实际输入和输出量。[DeepSeek 计费说明](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/) 在设置里选择“停留时生成”，可改为阅读约 0.65 秒后才请求当前项目。切换为停留模式或手动换一批会撤下原来排队的自动任务，已发送的请求仍可能计费。
@@ -84,7 +86,15 @@
 
 GitHub 收到检索词、仓库名、时间筛选和文档、图片请求。AI 搜索或话题联想会将提交的需求发给 DeepSeek。如果本地回退未提取出话题，输入的原文也会用于 GitHub 搜索。请勿输入密码、密钥等隐私内容。生成摘要时 DeepSeek 收到公开项目名称、语言、话题、原始简介和 README 节选。完整的本地浏览与收藏清单不作为提示词发送。未填密钥也能浏览、收藏和复制。用了 [GitHub 仓库搜索接口](https://docs.github.com/en/rest/search/search#search-repositories)、[README 接口](https://docs.github.com/en/rest/repos/contents#get-a-repository-readme) 和 [DeepSeek 对话接口](https://api-docs.deepseek.com/zh-cn/)。优先读取默认分支的 README.md，失败时使用 GitHub 的 README 接口，仍不可用时根据简介生成。
 
-收藏保存的是仓库信息和链接，不会下载源代码。两个客户端的收藏、历史、密钥和摘要各自独立。Windows 数据位于 %LOCALAPPDATA%\StarFlow\starflow.json，Android 使用应用私有存储。清空浏览历史会保留收藏和兴趣标签。卸载安卓应用会删除其本地数据。
+收藏保存的是仓库信息和链接，不会下载源代码。两个客户端的收藏、历史、密钥和摘要各自独立。Windows 数据位于 %LOCALAPPDATA%\GitHubEverywhere\everywhere.json，Android 使用应用私有存储。清空浏览历史会保留收藏和兴趣标签。卸载安卓应用会删除其本地数据。
+
+## GitHub 访问加速
+
+可在设置里点“测速并导入”。确认后应用向系统 DNS 和阿里公共 DNS 查询 github.com、api.github.com、raw.githubusercontent.com 与 user-images.githubusercontent.com。只测试这些域名返回的公网 IPv4 地址。测速使用直接的 HTTPS 请求，经正常证书验证后按耗时择优。测速会直连候选地址，使用受管网络时请先确认允许直连。
+
+- 默认只写入应用私有的 github.hosts。重新测速时整批替换，若没有可用地址则清除旧结果。有效期为 6 小时，连接失败会回到系统网络。点“清除应用地址”可立即停用。该功能不会改变 DeepSeek 的连接方式，也不能解除 GitHub 限流。
+- Windows 另有可选的“写入系统 hosts”。它影响整台电脑，需要确认并接受系统管理员授权。写入前在系统 hosts 同目录留存备份，只更新由 GitHubEverywhere 标记的段落。已有手工记录冲突时停止写入。系统记录不会随应用内地址过期，请在网络变动或卸载前点击“撤销系统修改”。安卓无需 root，不修改系统文件。
+- [GitHub 的 IP 地址会变化](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/about-githubs-ip-addresses)。是否能加速取决于当前网络。能正常访问时建议继续使用默认网络。
 
 ## 从源码构建
 
@@ -101,26 +111,29 @@ GitHub 收到检索词、仓库名、时间筛选和文档、图片请求。AI �
 
 构建输出在 dist 目录。若旧客户端还在运行，构建脚本会另存到带版本号的目录。打开新版前请关闭旧版。首次构建 APK 时在 .signing 下生成签名文件和随机密码，请私下备份整个目录。发布覆盖更新时需要同一签名。源码压缩包不含签名私钥。
 
-Windows 安装包由 NSIS 3 脚本 `installer/StarFlow.nsi` 生成：先完成 `-Target Windows` 构建得到 `dist/StarFlow` 应用目录，再安装 NSIS 3 并运行 `makensis installer\StarFlow.nsi`，输出 `dist/StarFlow-Setup-1.6.0.exe`。安装包只包含解压后的应用目录和 AGPL 许可证，不包含签名私钥。
+Windows 安装包由 NSIS 3 脚本 `installer/GitHubEverywhere.nsi` 生成：先完成 `-Target Windows` 构建得到 `dist/GitHubEverywhere` 应用目录，再安装 NSIS 3 并运行 `makensis installer\GitHubEverywhere.nsi`，输出 `dist/GitHubEverywhere-Setup-2.0.0.exe`。安装包只包含解压后的应用目录和 AGPL 许可证，不包含签名私钥。
 
-可选的联网测试会向 GitHub 请求两批数据并核验去重、比例及 README，无需 DeepSeek 密钥。
+可选联网测试会检查推荐分布、搜索、README 和图片。AccessCheck 还会查询阿里公共 DNS 并对候选线路测速，测试记录只写入临时目录。均无需 DeepSeek 密钥。
 
 ```powershell
 $classpath = Get-Content build/classpath.txt
-java -cp $classpath starflow.Live
-java -cp $classpath starflow.LiveSearch
-java --enable-native-access=ALL-UNNAMED -cp $classpath starflow.LiveModes
+java -cp $classpath everywhere.Live
+java -cp $classpath everywhere.LiveSearch
+java -cp $classpath everywhere.AccessCheck
+java --enable-native-access=ALL-UNNAMED -cp $classpath everywhere.LiveModes
 ```
 
-- core/starflow 包含推荐、联网、存储、页面与绘图逻辑。
-- desktop/starflow 包含 Windows 窗口、输入、剪贴板和密钥保护。
-- android/starflow 包含 Activity、手势、画布和 Android Keystore。
-- tests/starflow 包含离线回归测试、联网测试、界面预览和图标打包。
+- core/everywhere 包含推荐、联网、存储、页面与绘图逻辑。
+- desktop/everywhere 包含 Windows 窗口、输入、剪贴板和密钥保护。
+- android/everywhere 包含 Activity、手势、画布和 Android Keystore。
+- tests/everywhere 包含离线回归测试、联网测试、界面预览和图标打包。
 
 验证环境为 Windows x64 和 Android 16 模拟器。DeepSeek 使用模拟响应测试请求构造、解析和缓存，未用真实付费密钥测试。离线测试还会对比每次模拟响应 100 毫秒时，20 个项目串行处理和整批预生成的耗时。该对比用于验证调度，不代表实际网络速度。
 
+网络组件使用 OkHttp、Okio 和 Kotlin 标准库，版本及许可文本见 lib/net。
+
 ## 许可证
 
-星流以 [GNU Affero 通用公共许可证第 3 版（AGPL-3.0）](LICENSE) 发布。分发修改后的版本，或将其作为网络服务提供给他人使用时，需要按该许可证提供对应的完整源码。
+GitHubEverywhere 以 [GNU Affero 通用公共许可证第 3 版（AGPL-3.0）](LICENSE) 发布。分发修改后的版本，或将其作为网络服务提供给他人使用时，需要按该许可证提供对应的完整源码。
 
 `lib/` 目录中的第三方组件仍适用各自的许可证：Gson（Apache-2.0，见 `lib/GSON-LICENSE.txt`）、ONNX Runtime（MIT，见 `lib/translation/ORT-LICENSE.txt` 及 `ORT-ThirdPartyNotices.txt`）、OPUS-MT 英译中模型（Apache-2.0，见 `lib/translation/NOTICE.txt`）。

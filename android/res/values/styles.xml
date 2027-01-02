@@ -1,5 +1,5 @@
 <resources>
-    <style name="StarFlow" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <style name="GitHubEverywhere" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#f5f6fb</item>
         <item name="android:colorAccent">#644be2</item>
         <item name="android:fontFamily">sans</item>
