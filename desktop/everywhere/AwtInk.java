@@ -55,6 +55,10 @@ final class AwtInk extends Ink {
         g.setPaint(new GradientPaint(x,y,new Color(c1,true),x,y+h,new Color(c2,true)));
         g.fill(new Rectangle2D.Float(x,y,w,h));
     }
+    void horizontalGradient(float x,float y,float w,float h,int left,int right){
+        g.setPaint(new GradientPaint(x,y,new Color(left,true),x+w,y,new Color(right,true)));
+        g.fill(new Rectangle2D.Float(x,y,w,h));
+    }
     void oval(float x,float y,float rx,float ry,int color){
         g.setColor(new Color(color,true));g.fill(new Ellipse2D.Float(x-rx,y-ry,2*rx,2*ry));
     }
@@ -66,11 +70,15 @@ final class AwtInk extends Ink {
         if(weight==0)g.fill(p);
         else{g.setStroke(new BasicStroke(weight,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));g.draw(p);}
     }
+    private static final Set<String> installed=new HashSet<>(Arrays.asList(
+            GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames(Locale.ENGLISH)));
+    private static final String display=installed.contains("DengXian")?"DengXian":"Microsoft YaHei UI";
     static Font font(String s,float size,boolean bold){
         boolean cjk=false;
         for(int j=0;j<s.length();j++)if(s.charAt(j)>0x2e80 && s.charAt(j)!=0xfe0f){cjk=true;break;}
-        String family=cjk?"Microsoft YaHei UI":"Segoe UI";
-        Font f=fonts.computeIfAbsent(family+size+bold,k->new Font(family,bold?Font.BOLD:Font.PLAIN,1).deriveFont(size));
+        boolean semibold=!cjk && bold && installed.contains("Segoe UI Semibold");
+        String family=cjk?(bold||size>=16?display:"Microsoft YaHei UI"):semibold?"Segoe UI Semibold":"Segoe UI";
+        Font f=fonts.computeIfAbsent(family+size+bold,k->new Font(family,bold&&!semibold?Font.BOLD:Font.PLAIN,1).deriveFont(size));
         if(f.canDisplayUpTo(s)!=-1)return fonts.computeIfAbsent("dialog"+size+bold,k->new Font("Dialog",bold?1:0,1).deriveFont(size));
         return f;
     }

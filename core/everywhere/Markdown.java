@@ -15,6 +15,7 @@ final class Markdown {
 
     static class Entry {
         Project project;
+        List<String> folders=new ArrayList<>();
         String summary="",intro="";
         Entry(Project p){project=p;}
     }
@@ -27,10 +28,12 @@ final class Markdown {
         StringBuilder out=new StringBuilder("# GitHubEverywhere收藏\n\n共 "+state.saved.size()+" 个 GitHub 项目\n\n");
         for(Project p:state.saved){
             Entry entry=new Entry(p);
+            entry.folders=state.memberships(p);
             entry.intro=state.intro(p);
             String summary=state.summary(p);
             entry.summary=summary==null?state.guide(p):summary;
             out.append("## [").append(p.name).append("](").append(p.url()).append(")\n\n");
+            if(!entry.folders.isEmpty())out.append("收藏夹　").append(String.join("、",entry.folders).replace("<","&lt;").replace(">","&gt;")).append("\n\n");
             String text=entry.summary.isEmpty()?entry.intro:entry.summary;
             if(!text.isEmpty())out.append(text.replace("\n","\n\n示例　").replace("<","&lt;").replace(">","&gt;")).append("\n\n");
             if(p.stars>=0)out.append("星标 ").append(p.stars).append(" · 派生 ").append(p.forks).append(" · ");
@@ -72,6 +75,7 @@ final class Markdown {
                 }catch(RuntimeException ignored){ /* The plain link remains usable. */ }
                 continue;
             }
+            if(line.startsWith("收藏夹　"))continue;
             Matcher links=URL.matcher(line);
             while(links.find()){
                 String name=links.group(1).replaceFirst("\\.+$","").replaceFirst("(?i)\\.git$","");
@@ -88,6 +92,7 @@ final class Markdown {
         int count=0;
         for(Entry e:entries){
             Project p=e.project;
+            if(e.folders!=null && e.folders.size()<=200)for(String folder:e.folders)state.assign(folder,p);
             if(!existing.add(p.name.toLowerCase(Locale.ROOT)))continue;
             state.saved.add(p);
             if(!e.summary.isEmpty() && state.summary(p)==null)state.saveGuide(p,e.summary);

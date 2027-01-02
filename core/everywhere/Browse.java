@@ -186,7 +186,7 @@ final class Browse {
     }
 
     private void add(Feed f,Project p,Set<String> used){
-        if((f.after==0 || p.timestamp()>f.after) && used.add(Feed.key(p)))f.cursor.pool.add(p);
+        if(!f.muted(p) && (f.after==0 || p.timestamp()>f.after) && used.add(Feed.key(p)))f.cursor.pool.add(p);
     }
 
     String reason(Project p,State s){
@@ -199,8 +199,8 @@ final class Browse {
                 return "匹配 · "+s.topic(signal);
             return "需求匹配";
         }
-        String why=shared(p,s.saved,s,"因为你收藏了 ");
-        if(why.isEmpty())why=shared(p,s.history,s,"因为你看过 ");
+        String why=s.options.personal==0?"":shared(p,s.saved,s,"因为你收藏了 ");
+        if(why.isEmpty() && s.options.personal>0)why=shared(p,s.history,s,"因为你看过 ");
         if(!why.isEmpty())return why;
         for(String tag:s.tags)if(p.matches(Collections.singleton(tag)))return "兴趣推荐 · "+s.topic(tag);
         return kind==Kind.DAILY?"今日精选":s.tags.isEmpty()?"发现新项目":"探索新领域";
@@ -211,7 +211,7 @@ final class Browse {
         String reason="";
         for(int i=0;i<Math.min(60,list.size());i++){
             Project seen=list.get(i);
-            if(seen.name.equalsIgnoreCase(p.name) || State.contains(s.blocked,seen))continue;
+            if(seen.name.equalsIgnoreCase(p.name) || s.rejected(seen))continue;
             for(String tag:p.topics){
                 if(!seen.topics.contains(tag))continue;
                 int points=GENERAL.contains(tag)?1:3;

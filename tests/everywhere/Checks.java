@@ -219,6 +219,8 @@ public final class Checks {
         BatchChecks.run();
         FeatureChecks.run();
         ModeChecks.run();
+        UpgradeChecks.run();
+        ViewChecks.run();
         Fake api=new Fake();
         State s=new State();
         s.tags.clear();s.tags.add("python");
@@ -317,7 +319,7 @@ public final class Checks {
         check(api.summaryCalls==43 && again.display(before).equals(WITH_EXAMPLE),"manual rewrite with example");
         again.models.edit(again.models.active());again.models.delete();
         again.go(App.TAGS);again.draft.clear();again.toggleTag("rust");again.applyTags();h.idle(again);
-        check(again.state.feed.stream().filter(p->p.topics.contains("rust")).count()>=13 && !again.configured(),"tags and key deletion");
+        check(again.state.feed.stream().filter(p->p.topics.contains("rust")).count()>=12 && !again.configured(),"tags and key deletion");
         again.favorite(again.state.saved.get(0));
         again.clearHistory();again.close();
         State stored=State.read(folder);

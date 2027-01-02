@@ -12,6 +12,7 @@ abstract class Ink {
     abstract void scale(float sx, float sy);
     abstract void box(float x,float y,float w,float h,float radius,int color);
     abstract void gradient(float x,float y,float w,float h,int top,int bottom);
+    abstract void horizontalGradient(float x,float y,float w,float h,int left,int right);
     abstract void oval(float x,float y,float rx,float ry,int color);
     abstract void path(float weight,int color,float... points);
     abstract void text(String text,float x,float baseline,float size,boolean bold,int color);
@@ -33,14 +34,17 @@ abstract class Ink {
         return s.substring(0,lo)+"…";
     }
     List<String> wrap(String s,float max,float size,int limit) {
+        return wrap(s,max,size,limit,false);
+    }
+    List<String> wrap(String s,float max,float size,int limit,boolean bold) {
         List<String> result=new ArrayList<>();
         while(!s.isEmpty() && result.size()<limit) {
-            if(width(s,size,false)<=max) { result.add(s); break; }
-            if(result.size()==limit-1){ result.add(fit(s,max,size,false)); break; }
+            if(width(s,size,bold)<=max) { result.add(s); break; }
+            if(result.size()==limit-1){ result.add(fit(s,max,size,bold)); break; }
             int lo=1,hi=s.length();
             while(lo<hi){
                 int m=(lo+hi+1)/2;
-                if(width(s.substring(0,m),size,false)>max) hi=m-1;
+                if(width(s.substring(0,m),size,bold)>max) hi=m-1;
                 else lo=m;
             }
             if(lo>1 && Character.isHighSurrogate(s.charAt(lo-1))) lo--;
@@ -49,7 +53,7 @@ abstract class Ink {
             // Keep Chinese punctuation off the beginning of a line and avoid orphaned endings.
             if(lo>9 && s.length()-lo<=3 && lo<s.length() && s.charAt(lo)>0x2e80)lo-=5;
             while(lo>1 && lo<s.length() && "，。；：、？！）】》”’…".indexOf(s.charAt(lo))>=0)lo--;
-            while(lo>1 && "（【《“‘".indexOf(s.charAt(lo-1))>=0)lo--;
+            while(lo>1 && "(（【《“‘".indexOf(s.charAt(lo-1))>=0)lo--;
             if(lo>1 && Character.isHighSurrogate(s.charAt(lo-1)))lo--;
             result.add(s.substring(0,lo));
             s=s.substring(lo).trim();
@@ -83,6 +87,46 @@ abstract class Ink {
         save();translate(x,y);scale(size/24,size/24);
         float w=1.85f;
         switch(name){
+            case "sunrise":
+                arc(12,16,5,3.1416f,3.1416f,w,c);
+                line(12,3,12,6,w,c);line(4,7,6,9,w,c);line(20,7,18,9,w,c);
+                line(2,16,22,16,w,c);line(6,20,18,20,w,c);break;
+            case "trend":
+                path(w,c,2,17,9,10,13,14,22,5);path(w,c,15,5,22,5,22,12);break;
+            case "shuffle":
+                path(w,c,3,6,6,6,9,9);path(w,c,15,15,18,18,22,18);path(w,c,19,15,22,18,19,21);
+                path(w,c,3,18,6,18,18,6,22,6);path(w,c,19,3,22,6,19,9);break;
+            case "folder":
+                path(w,c,2,7,3,5,9,5,12,8,21,8,22,9,22,18,21,19,3,19,2,18,2,7);
+                line(3,11,21,11,w,c);break;
+            case "graph":
+                ring(6,12,3,w,c);ring(18,5,3,w,c);ring(18,19,3,w,c);
+                line(9,10.5f,15,6.5f,w,c);line(9,13.5f,15,17.5f,w,c);break;
+            case "book":
+                path(w,c,12,6,8,4,2,4,2,18,8,18,12,20,16,18,22,18,22,4,16,4,12,6,12,20);break;
+            case "feedback":
+                path(w,c,4,4,20,4,21,5,21,16,20,17,10,17,5,21,5,17,4,17,3,16,3,5,4,4);
+                line(8,9,16,9,w,c);line(8,13,12,13,w,c);break;
+            case "code":
+                path(w,c,7,7,2,12,7,17);path(w,c,17,7,22,12,17,17);line(14,4,10,20,w,c);break;
+            case "monitor":
+                path(w,c,3,4,21,4,22,5,22,16,2,16,2,5,3,4);line(12,16,12,20,w,c);line(8,20,16,20,w,c);break;
+            case "moon":
+                arc(12,12,9,-.14f,4.65f,w,c);arc(17.5f,5.9f,6.1f,1,3.11f,w,c);break;
+            case "sun":
+                ring(12,12,4,w,c);
+                for(int i=0;i<8;i++){
+                    float dx=(float)Math.cos(i*Math.PI/4),dy=(float)Math.sin(i*Math.PI/4);
+                    line(12+dx*8,12+dy*8,12+dx*10,12+dy*10,w,c);
+                }
+                break;
+            case "continuous":
+                box(3,3,18,8,2,c);box(3,14,18,7,2,c);break;
+            case "single":
+                path(w,c,5,3,19,3,19,21,5,21,5,3);line(9,16,15,16,w,c);break;
+            case "tiles":
+                for(int i=0;i<4;i++)box(3+i%2*10,3+i/2*10,8,8,1.6f,c);break;
+            case "left":path(w,c,15,5,8,12,15,19);break;
             case "expand":
                 path(w,c,4,10,4,4,10,4);path(w,c,14,4,20,4,20,10);
                 path(w,c,4,14,4,20,10,20);path(w,c,14,20,20,20,20,14);break;

@@ -15,6 +15,11 @@ final class ModelProfile {
             this.title=title;this.base=base;this.model=model;
         }
     }
+    enum Route { AUTO, SYSTEM, DIRECT }
+    Route route=Route.AUTO;
+    boolean windowsDeepSeek(){
+        return kind==Kind.DEEPSEEK && kind.base.equals(base) && System.getProperty("os.name","").startsWith("Windows");
+    }
     String id, base, model, sealed="";
     Kind kind;
     int parallelism, timeout;
@@ -30,6 +35,7 @@ final class ModelProfile {
     ModelProfile(ModelProfile p){
         id=p.id;kind=p.kind;base=p.base;model=p.model;sealed=p.sealed;
         parallelism=p.parallelism;timeout=p.timeout;
+        route=p.route==null?Route.AUTO:p.route;
     }
     String label(){
         String label=kind.title+" · "+model;
@@ -38,7 +44,7 @@ final class ModelProfile {
         catch(IllegalArgumentException invalid){return label;}
     }
     boolean sameSettings(ModelProfile other){
-        return other!=null && id.equals(other.id) && kind==other.kind && base.equals(other.base)
+        return other!=null && id.equals(other.id) && route==other.route && kind==other.kind && base.equals(other.base)
                 && model.equals(other.model) && sealed.equals(other.sealed)
                 && parallelism==other.parallelism && timeout==other.timeout;
     }

@@ -47,6 +47,7 @@ final class ProviderChecks {
         check(shortKey.complete(AIProvider.Task.CLASSIFY,"category","input").has("category"),"short gateway token");
         p.timeout=301;rejected(()->p.validate(true));
         p.timeout=15;p.parallelism=0;rejected(()->p.validate(true));
+        tlsRouting();
         loopback();
         stalled(false);
         stalled(true);
@@ -87,7 +88,16 @@ final class ProviderChecks {
                     JsonObject part=new JsonObject();part.addProperty("text","{\"queries\":[\"offline notes\",\"user:anyone\"]}");
                     blocks.add(part);return reply(local,blocks);
                 case 3:return reply(local,new JsonPrimitive("<think>...</think>\n{\"topics\":{\"notes\":\"笔记\"}}"));
-                default:return reply(local,new JsonPrimitive("{\"category\":\"开发工具\"}"));
+                case 4:return reply(local,new JsonPrimitive("{\"category\":\"开发工具\"}"));
+                case 5:
+                    check(body.contains("为收藏项目分类") && body.contains("sample/notes"),"folder input");
+                    return reply(local,new JsonPrimitive("{\"folders\":[\"效率办公\"]}"));
+                case 6:
+                    check(body.contains("开源项目评价") && body.contains("文档内容"),"review evidence");
+                    return reply(local,new JsonPrimitive("{\"use\":{\"score\":9,\"reason\":\"可以整理个人笔记。\"},"
+                        +"\"ease\":{\"score\":8,\"reason\":\"单条命令即可启动。\"},\"docs\":{\"score\":7,\"reason\":\"文档有完整的示例。\"},"
+                        +"\"risk\":\"使用前请检查数据导出。\"}"));
+                default:throw new AssertionError("unexpected request");
             }
         });
         check(provider.models().equals(Collections.singletonList(p.model)),"model list");
@@ -98,9 +108,39 @@ final class ProviderChecks {
         check(api.intent("笔记",provider).terms.equals(Collections.singletonList("offline notes")),"queries");
         check(api.suggested("笔记",provider).containsKey("notes"),"topics");
         check(provider.complete(AIProvider.Task.CLASSIFY,"分类","editor").has("category"),"partner interface");
+        check(api.classify(Collections.singletonList(sample),provider).equals(Collections.singletonList("效率办公")),"folder suggestion");
+        Review rating=Review.from(api.review(sample,"文档内容",provider),sample,System.currentTimeMillis());
+        check(rating!=null && rating.points[0]==9 && provider.label().equals(rating.source),"rating and source");
         provider.cancel();
         try{provider.models();throw new AssertionError("cancel did not prevent call");}catch(InterruptedIOException expected){}
-        check(calls.get()==5,"requests not replayed");
+        check(calls.get()==7,"requests not replayed");
+    }
+
+    private static void tlsRouting(){
+        AIHttp.Attempt attempt=new AIHttp.Attempt();
+        IOException dropped=new javax.net.ssl.SSLHandshakeException("closed");
+        dropped.initCause(new EOFException());
+        check(!attempt.interrupted(dropped),"no fallback outside a proxied handshake");
+        attempt.connectStart(null,null,Proxy.NO_PROXY);
+        attempt.secureConnectStart(null);
+        check(!attempt.interrupted(dropped),"no loop on direct connection");
+        check(attempt.problem(dropped) instanceof AIHttp.HandshakeInterrupted,"unsent disconnect on direct connection");
+        attempt.connectStart(null,null,new Proxy(Proxy.Type.HTTP,new InetSocketAddress("127.0.0.1",8080)));
+        attempt.secureConnectStart(null);
+        check(attempt.interrupted(dropped) && attempt.interrupted(new SocketException("reset")),"proxy aborted before HTTP");
+        check(!AIHttp.failure(dropped).getMessage().contains("证书"),"EOF is not certificate rejection");
+        IOException invalid=new javax.net.ssl.SSLHandshakeException("invalid");
+        invalid.initCause(new java.security.cert.CertificateException("expired",new EOFException()));
+        check(!attempt.interrupted(invalid) && attempt.problem(invalid) instanceof AIHttp.CertificateProblem,"fail closed on certificate error");
+        check(!attempt.interrupted(new javax.net.ssl.SSLPeerUnverifiedException("host")),"hostname rejection");
+        check(!attempt.interrupted(new SocketTimeoutException()),"no timeout retry");
+        attempt.secureConnectEnd(null,null);
+        check(!attempt.interrupted(dropped),"no alternate route after TLS");
+        attempt.requestHeadersStart(null);
+        attempt.secureConnectStart(null);
+        check(!attempt.interrupted(dropped),"never repeat a request after headers");
+        check(!(attempt.problem(dropped) instanceof AIHttp.HandshakeInterrupted) &&
+                !(attempt.problem(dropped) instanceof AIHttp.CertificateProblem),"late TLS interruption does not pause the model or replay");
     }
 
     private static void stalled(boolean cancel)throws Exception{

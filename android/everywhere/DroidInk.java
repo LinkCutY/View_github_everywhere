@@ -68,6 +68,11 @@ final class DroidInk extends Ink {
         pen.setShader(new LinearGradient(x,y,x,y+h,c1,c2,Shader.TileMode.CLAMP));
         canvas.drawRect(x,y,x+w,y+h,pen);pen.setShader(null);
     }
+    void horizontalGradient(float x,float y,float w,float h,int left,int right){
+        ink(Color.WHITE);
+        pen.setShader(new LinearGradient(x,y,x+w,y,left,right,Shader.TileMode.CLAMP));
+        canvas.drawRect(x,y,x+w,y+h,pen);pen.setShader(null);
+    }
     void oval(float x,float y,float rx,float ry,int c){
         ink(c);canvas.drawOval(x-rx,y-ry,x+rx,y+ry,pen);
     }
@@ -80,8 +85,10 @@ final class DroidInk extends Ink {
         } else shape.close();
         canvas.drawPath(shape,pen);
     }
+    static final Typeface MEDIUM=Typeface.create("sans-serif-medium",Typeface.NORMAL);
     void font(float size,boolean bold){
-        pen.setTypeface(bold?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);pen.setTextSize(size);
+        pen.setTypeface(bold?(size>=24?Typeface.DEFAULT_BOLD:MEDIUM):Typeface.DEFAULT);
+        pen.setTextSize(size);
     }
     void text(String s,float x,float y,float size,boolean bold,int c){
         ink(c);font(size,bold);canvas.drawText(s,x,y,pen);

@@ -5,7 +5,10 @@ import java.util.*;
 import java.util.concurrent.*;
 
 final class App {
-    static final int HOME=0, SAVED=1, HISTORY=2, SETTINGS=3, TAGS=4, DETAIL=5, CLOUD=6, HIDDEN=7, DATES=8, MODELS=9;
+    static final int HOME=0, SAVED=1, HISTORY=2, SETTINGS=3, TAGS=4, DETAIL=5, CLOUD=6, HIDDEN=7, DATES=8,
+            PREFS=9,FOLDERS=10,PICK=11,CLASSIFY=12,GRAPH=13,RISING=14,FEEDBACK=15,MODELS=16;
+    final Extras extra;
+    final ReaderMode reader=new ReaderMode(this);
     String query="",savedTag="",tagText="",tagHint="";
     State discovery;
     Browse browse=Browse.home(),previousBrowse;
@@ -89,6 +92,7 @@ final class App {
             say("本地数据读取失败，请检查数据目录");
         }
         state = loaded;
+        extra=new Extras(this);
         previews=new PreviewCache(this);
         dark=state.theme==2 || state.theme==0 && host.systemDark();
         if(state.firstCard<0 || state.firstCard>=state.feed.size()){
@@ -140,6 +144,7 @@ final class App {
         persist();
         closed = true;
         connection.shutdownNow();
+        extra.close();
         feeds.shutdownNow();
         topicWorker.shutdownNow();
         files.shutdown();
@@ -207,17 +212,21 @@ final class App {
                 loading = false;
                 if (problem.isEmpty()) {
                     state.cursor = feed.cursor;
-                    feed.batch.removeIf(p->State.contains(state.blocked,p));
-                    state.cursor.pool.removeIf(p->State.contains(state.blocked,p));
+                    feed.batch.removeIf(p->feed.query.isEmpty()?state.rejected(p):state.hidden(p));
+                    state.cursor.pool.removeIf(p->feed.query.isEmpty()?state.rejected(p):state.hidden(p));
                     if (!feed.batch.isEmpty()) {
                         if (restart) { state.feed.clear(); state.batches.clear(); }
+                        if(feed.mode.kind==Browse.Kind.HOME){
+                            extra.resurfaced.retainAll(state.feed);
+                            extra.resurfaced.addAll(feed.revisit);
+                        }
                         int next = state.feed.size();
                         state.feed.addAll(feed.batch);
                         state.batches.add(feed.batch.size());
                         boolean goToBatch=restart || (jump && state.position == from);
                         if (goToBatch) {
                             state.firstCard=state.position=next;
-                            state.cardOffset=0;
+                            state.cardOffset=state.sheet=0;
                         }
                         while (state.batches.size() > 10) {
                             int overflow = state.batches.remove(0);
@@ -251,12 +260,18 @@ final class App {
     void go(int dest) {
         if (closed) return;
         if(page==MODELS && dest!=MODELS)models.leave();
+        reader.menu=false;
+        if(dest==HIDDEN){extra.hiddenParent=page==PREFS?PREFS:SETTINGS;extra.hiddenScroll=scroll;}
+        if(page==CLASSIFY && dest!=CLASSIFY)extra.cancelClasses();
+        if(page==DETAIL && dest!=DETAIL && dest!=FEEDBACK && dest!=PICK)extra.cancelReview();
+        if(dest!=HOME && dest!=DETAIL && dest!=PICK && dest!=FEEDBACK && dest!=PREFS)extra.immersive=false;
         if (dest == TAGS) {
             clearSuggestions();
             tagParent = page == SETTINGS ? SETTINGS : HOME;
             draft.clear();
             draft.addAll(state.tags);
         }
+        if(dest==GRAPH)extra.connections=null;
         page = dest;
         scroll = 0;
         if (dest != DETAIL) detail = null;
@@ -270,10 +285,14 @@ final class App {
         oldScroll = scroll;
         detail = p;
         go(DETAIL);
+        extra.evaluate(p);
     }
 
     boolean back() {
+        if(reader.menu){reader.menu=false;host.draw();return true;}
         if(zoom!=null){zoom=null;zoomProject=null;host.draw();return true;}
+        if(extra.back())return true;
+        if(page==SAVED && !extra.folder.isEmpty()){extra.filterFolder("");return true;}
         if (page == HOME) {
             if(query.isEmpty())return false;
             exitSearch();return true;
@@ -281,7 +300,7 @@ final class App {
         if(page==SAVED && !savedTag.isEmpty()){filterSaved("");return true;}
         if(page==MODELS){models.back();return true;}
         if(page==CLOUD){go(SAVED);return true;}
-        if(page==HIDDEN){go(SETTINGS);return true;}
+        if(page==HIDDEN){go(extra.hiddenParent);scroll=extra.hiddenScroll;return true;}
         if (page == TAGS) go(tagParent);
         else if (page == DETAIL) { go(parent); scroll = oldScroll; host.draw(); }
         else go(HOME);
@@ -290,7 +309,7 @@ final class App {
 
     void reading(int index) {
         if (state.position==index) return;
-        state.position=index;
+        state.position=index;state.sheet=0;
         boolean crossed=index<start || index>=end;
         updateBounds();
         if(crossed)prepareBatch();
@@ -298,9 +317,10 @@ final class App {
     }
 
     void scrollBy(int delta) {
-        if(zoom!=null)return;
+        if(zoom!=null || reader.menu)return;
         if(page==HOME) {
             if(state.feed.isEmpty() || delta==0)return;
+            if(reader.single()){reader.turn(Integer.signum(delta),false);return;}
             state.cardOffset+=delta;
             requestMore=delta>0 && !daily() && !loading && error.isEmpty();
             host.draw();
@@ -415,11 +435,12 @@ final class App {
         if(closed || unavailable || !translating.isEmpty())return;
         List<Project> list;
         int from,limit;
-        if(page==HOME){list=state.feed;from=state.firstCard;limit=Math.max(4,state.position-from+3);}
+        if(page==HOME){list=state.feed;from=state.firstCard;limit=state.options.view==2?Math.max(16,reader.visible+3):Math.max(4,state.position-from+3);}
         else if(page==DETAIL){list=Collections.singletonList(detail);from=0;limit=1;}
         else if(page==SAVED || page==HISTORY){
             list=page==SAVED?savedItems():state.history;
-            from=Math.max(0,scroll/123-1);limit=16+scroll/114-from;
+            int extraHeight=page==SAVED?33:0;
+            from=Math.max(0,scroll/(123+extraHeight)-2);limit=16+scroll/(114+extraHeight)-from;
         }else return;
         for(int i=from;i<Math.min(list.size(),from+limit);i++){
             Project p=list.get(i);
@@ -456,6 +477,7 @@ final class App {
     void favorite(Project p) {
         if (saved(p)) {
             state.saved.removeIf(item -> item.name.equalsIgnoreCase(p.name));
+            for(Set<String> items:state.folders.values())items.remove(Feed.key(p));
             say("已取消收藏");
         } else {
             State.push(state.saved, p);
@@ -465,6 +487,8 @@ final class App {
     }
 
     void modelChanged(AIProvider next){
+        extra.cancelClasses();
+        extra.cancelReview();
         summaries.reset(next);
         clearSuggestions();
         if(planning){
@@ -512,6 +536,7 @@ final class App {
         state.summaries.put(p.summaryId(),article.summary);
         state.saveTranslation(p,article.intro);
         state.translatedTags.putAll(article.topics);
+        extra.connections=null;
         while(state.translatedTags.size()>3000)
             state.translatedTags.remove(state.translatedTags.keySet().iterator().next());
         if (state.summaries.size()>900) {
@@ -526,6 +551,9 @@ final class App {
         }
         // Several responses often arrive together. Paint each one immediately,
         // but group disk writes. close() and Android onStop() always flush.
+        saveSoon();
+    }
+    void saveSoon(){
         if(!saveScheduled){
             saveScheduled=true;
             host.post(()->{saveScheduled=false;persist();},300);
@@ -599,7 +627,7 @@ final class App {
         planning=loading=requestMore=false;error="";
         summaries.discardPending();
     }
-    private void reloadStream(){
+    void reloadStream(){
         invalidateFeed();
         state.resetStream();
         updateBounds();
@@ -696,6 +724,7 @@ final class App {
     }
     void togglePreviews(){
         state.previews=!state.previews;
+        if(state.previews && state.options.picture==0)state.options.picture=1;
         if(!state.previews)previews.clear();
         persist();host.draw();
     }
@@ -719,10 +748,20 @@ final class App {
     void block(Project p){
         if(State.contains(state.blocked,p)){unblock(p);return;}
         State.push(state.blocked,p);
-        state.removeFromStream(p);
-        state.daily.removeIf(item->item.name.equalsIgnoreCase(p.name));
-        if(previousStream!=null)previousStream.removeFromStream(p);
-        if(discovery!=null)discovery.removeFromStream(p);
+        removeRejected(p,false);
+        say("已屏蔽，可在设置中恢复");
+    }
+    void removeRejected(Project p,boolean author){
+        for(State stream:Arrays.asList(state,previousStream,discovery)){
+            if(stream==null)continue;
+            for(Project candidate:new ArrayList<>(stream.feed)){
+                if(author?candidate.owner().equalsIgnoreCase(p.owner()):candidate.name.equalsIgnoreCase(p.name)){
+                    stream.removeFromStream(candidate);summaries.forget(candidate);
+                }
+            }
+            stream.cursor.pool.removeIf(item->author?item.owner().equalsIgnoreCase(p.owner()):item.name.equalsIgnoreCase(p.name));
+        }
+        state.daily.removeIf(item->author?item.owner().equalsIgnoreCase(p.owner()):item.name.equalsIgnoreCase(p.name));
         summaries.forget(p);
         updateBounds();
         if(page==DETAIL)back();
@@ -730,21 +769,27 @@ final class App {
         if(page==HOME && state.feed.isEmpty() && !loading){
             if(daily())error="今日精选已看完";else load(false);
         }
-        persist();
-        say("已屏蔽，可在设置中恢复");
+        persist();host.draw();
     }
     void unblock(Project p){
         state.blocked.removeIf(q->q.name.equalsIgnoreCase(p.name));
         persist();say("已解除屏蔽");
     }
     List<Project> savedItems(){
+        if(!extra.folder.isEmpty()){
+            List<Project> filtered=new ArrayList<>();
+            Set<String> ids=state.folders.get(extra.folder);
+            for(Project p:state.saved)if(extra.folder.equals(Extras.NONE)?state.memberships(p).isEmpty():
+                    ids!=null && ids.contains(Feed.key(p)))filtered.add(p);
+            return filtered;
+        }
         if(savedTag.isEmpty())return state.saved;
         List<Project> list=new ArrayList<>();
         for(Project p:state.saved)if(p.topics.contains(savedTag))list.add(p);
         return list;
     }
     void filterSaved(String topic){
-        savedTag=topic;go(SAVED);
+        extra.folder="";savedTag=topic;go(SAVED);
     }
 
     void exportSaved(){
@@ -812,7 +857,8 @@ final class App {
                             int i=state.saved.indexOf(p);
                             if(i<0)continue;
                             state.saved.set(i,full);
-                            if(detail==p){detail=full;focus();}
+                            extra.connections=null;
+                            if(detail==p){detail=full;focus();extra.evaluate(full);}
                         }
                         if(page==SAVED)translateVisible();
                         persist();host.draw();

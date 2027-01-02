@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.linkcuty.everywhere" android:versionCode="8" android:versionName="2.0.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.linkcuty.everywhere" android:versionCode="12" android:versionName="2.2.2">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <application android:label="GitHubEverywhere" android:icon="@drawable/everywhere" android:theme="@style/GitHubEverywhere"

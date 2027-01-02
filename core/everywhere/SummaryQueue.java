@@ -31,6 +31,7 @@ final class SummaryQueue {
     private final Set<String> inFlight=new HashSet<>();
     private int reading,writing,limit=WRITERS;
     private boolean cooling;
+    private String cooldownReason="";
     final Map<String,String> failures=new HashMap<>();
     String blocked="";
 
@@ -76,7 +77,7 @@ final class SummaryQueue {
         Job job=jobs.get(p.summaryId());
         if(job==null)return "";
         if(job.phase==Phase.WRITING)return job.previous==null?"正在生成摘要…":"正在重新解释…";
-        if(cooling)return "限流，稍后继续";
+        if(cooling)return cooldownReason;
         if(job.phase==Phase.READING)return "正在读文档…";
         return job.previous==null?"等待生成…":"等待重新解释…";
     }
@@ -226,12 +227,14 @@ final class SummaryQueue {
         writing--;
         inFlight.remove(job.id);
         if(job.cancelled){pump();return;}
-        if(problem!=null && problem.status==429 && enabled()){
-            // Retry only explicit throttling rejections. A timeout may already
-            // have been billed, so it is left for a deliberate manual retry.
-            limit=Math.max(1,limit/2);
+        // A broken handshake is safe to retry only when the transport confirms that
+        // no request headers were sent. Timeouts and uncertain responses stay manual.
+        boolean disconnected=problem instanceof AIHttp.HandshakeInterrupted;
+        if(problem!=null && enabled() && (problem.status==429 || disconnected && job.retries==0)){
             if(!cooling){
+                limit=Math.max(1,limit/2);
                 cooling=true;
+                cooldownReason=disconnected?"网络中断，稍后重连":"限流，稍后继续";
                 int token=generation;
                 app.host.post(()->{
                     if(generation!=token)return;
@@ -253,7 +256,8 @@ final class SummaryQueue {
         }else{
             String message=problem.getMessage();
             failures.put(job.id,message);
-            if((problem.status==401 || problem.status==402 || problem.status==403) && blocked.isEmpty()){
+            if(problem instanceof AIHttp.CertificateProblem || problem.status==401 || problem.status==402 || problem.status==403){
+                if(!blocked.isEmpty()){app.host.draw();return;}
                 blocked=message;
                 jobs.values().removeIf(other->{
                     if(other.phase==Phase.WRITING)return false;

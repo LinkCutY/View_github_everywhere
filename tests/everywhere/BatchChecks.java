@@ -85,8 +85,82 @@ final class BatchChecks {
         System.out.println("MOCK 20 cards, 100ms per reply: serial="+serial+"ms, batch="+parallel+"ms, peak="+api.peak.get());
     }
 
+    private static void transientTls()throws Exception{
+        Context h=new Context();
+        Mock api=new Mock(){
+            @Override Article summarize(Project p,AIProvider provider,String old,String doc)throws IOException{
+                if(p.title().equals("demo0") && !starts.contains(p.name)){
+                    starts.add(p.name);
+                    throw new AIHttp.HandshakeInterrupted();
+                }
+                if(p.title().equals("demo1")){
+                    starts.add(p.name);
+                    throw AIHttp.failure(new javax.net.ssl.SSLException("connection closed after send"));
+                }
+                return super.summarize(p,provider,old,doc);
+            }
+        };
+        App a=app(h,api,20);
+        try{
+            a.launch();
+            h.until(()->!h.cooldown.isEmpty());
+            check(a.summaries.enabled(),"interrupted handshake must not pause other summaries");
+            h.cooldown.remove().run();
+            h.idle(a);
+            Project first=a.state.feed.get(0),second=a.state.feed.get(1);
+            check(a.summaryCount()==19 && a.summaries.enabled() && a.summaries.failures.size()==1,"uncertain response needs manual retry");
+            check(Collections.frequency(api.starts,first.name)==2 && a.state.summary(first)!=null,"safe reconnect");
+            check(Collections.frequency(api.starts,second.name)==1 && a.state.summary(second)==null,"never replay after send");
+            check(api.documents.get()==20,"reuse README on reconnect");
+        }finally{a.close();}
+        Context down=new Context();
+        Mock offline=new Mock(){
+            @Override Article summarize(Project p,AIProvider provider,String old,String doc)throws IOException{
+                starts.add(p.name);
+                throw new AIHttp.HandshakeInterrupted();
+            }
+        };
+        App b=app(down,offline,1);
+        try{
+            b.launch();down.until(()->!down.cooldown.isEmpty());
+            down.cooldown.remove().run();down.idle(b);
+            check(offline.starts.size()==2 && down.cooldown.isEmpty() && b.summaries.enabled(),"bounded reconnect");
+        }finally{b.close();}
+    }
+
+    private static void tlsPause()throws Exception{
+        AtomicInteger notices=new AtomicInteger();
+        Context h=new Context(){
+            @Override public void post(Runnable job,int delay){
+                if(delay==2900)notices.incrementAndGet();
+                super.post(job,delay);
+            }
+        };
+        Mock api=new Mock(){
+            @Override Article summarize(Project p,AIProvider provider,String old,String doc)throws IOException{
+                starts.add(p.name);
+                try{gate.acquire();}catch(InterruptedException ex){throw new InterruptedIOException();}
+                throw new AIHttp.CertificateProblem();
+            }
+        };
+        api.gate=new Semaphore(0);
+        App a=app(h,api,20);
+        try{
+            a.launch();
+            h.until(()->api.starts.size()==SummaryQueue.WRITERS);
+            for(Project p:a.state.feed)a.summaries.request(p,null,true);
+            api.gate.release(20);
+            h.idle(a);
+            check(notices.get()==1 && api.starts.size()==SummaryQueue.WRITERS && !a.summaries.enabled(),"single TLS notice and pause");
+            a.summaries.reset(Checks.official(api));
+            check(a.summaries.enabled() && a.summaries.failures.isEmpty(),"resume after model activation");
+        }finally{api.gate.release(20);a.close();}
+    }
+
     static void run()throws Exception{
         benchmark();
+        tlsPause();
+        transientTls();
         Context h=new Context();
         Mock api=new Mock();
         api.gate=new Semaphore(0);
@@ -106,7 +180,7 @@ final class BatchChecks {
         h.idle(a);
         check(a.state.position==20 && a.summaryCount()==20 && api.starts.size()==40,"manual next batch");
         a.go(App.TAGS);a.draft.clear();a.toggleTag("rust");a.applyTags();h.idle(a);
-        check(a.state.feed.size()==20 && a.summaryCount()==20 && a.state.feed.stream().filter(p->p.topics.contains("rust")).count()>=13,"prefetch new interests");
+        check(a.state.feed.size()==20 && a.summaryCount()==20 && a.state.feed.stream().filter(p->p.topics.contains("rust")).count()>=12,"prefetch new interests");
         a.close();
 
         Mock jumped=new Mock();

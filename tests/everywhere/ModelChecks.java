@@ -59,9 +59,19 @@ final class ModelChecks {
         a.go(App.SETTINGS);
         Screen ui=new Screen(a);
         render(ui,"model-overview",390,825);
-        ui.hit(ui.x+ui.cw/2,ui.y+191+215).run();
+        ui.hit(ui.x+ui.cw/2,ui.y+50+50+47+50+6+36+25).run();
         check(a.page==App.MODELS,"settings route");
         render(ui,"model-list",1120,809);
+        if(m.active().windowsDeepSeek()){
+            m.edit(m.active());
+            render(ui,"model-route",880,760);
+            check(m.draft.route==ModelProfile.Route.AUTO,"old configuration uses auto");
+            m.route(ModelProfile.Route.DIRECT.ordinal());
+            check(!m.draft.sameSettings(m.active()) && m.active().route==ModelProfile.Route.AUTO,"route edit isolation");
+            ModelProfile copy=State.GSON.fromJson(State.GSON.toJson(m.draft),ModelProfile.class);
+            check(copy.route==ModelProfile.Route.DIRECT && copy.unlock(h).equals("sk-example"),"route persists with credential binding");
+            m.back();
+        }
         m.edit(new ModelProfile(ModelProfile.Kind.COMPATIBLE));
         h.value="https://gateway.example.org/v1";m.address();
         m.key();

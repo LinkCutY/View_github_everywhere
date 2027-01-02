@@ -1,8 +1,8 @@
 <resources>
     <style name="GitHubEverywhere" parent="@android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#f5f6fb</item>
-        <item name="android:colorAccent">#644be2</item>
-        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">#ffffff</item>
+        <item name="android:colorAccent">#6246df</item>
+        <item name="android:fontFamily">sans-serif</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>

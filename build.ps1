@@ -87,7 +87,7 @@ if ($Target -in "All","Android") {
     }
     Invoke-BuildTool java -jar "$bt/lib/apksigner.jar" sign --ks $store --ks-pass "file:$passFile" --ks-key-alias everywhere --out "dist/GitHubEverywhere-Android.apk" "$run/aligned.apk"
     Invoke-BuildTool java -jar "$bt/lib/apksigner.jar" verify --verbose "dist/GitHubEverywhere-Android.apk"
-    Copy-Item "dist/GitHubEverywhere-Android.apk" -Destination "dist/GitHubEverywhere-Android-2.0.0.apk" -Force
+    Copy-Item "dist/GitHubEverywhere-Android.apk" -Destination "dist/GitHubEverywhere-Android-2.2.2.apk" -Force
 }
 
 if ($Target -in "All","Windows") {
@@ -95,17 +95,17 @@ if ($Target -in "All","Windows") {
     Copy-Item lib/net/* -Destination $inputDir
     Copy-Item -Recurse lib/translation -Destination $inputDir
     Invoke-BuildTool jar --create --file "$inputDir/GitHubEverywhere.jar" --main-class everywhere.GitHubEverywhere -C $classes .
-    Invoke-BuildTool jpackage --type app-image --name GitHubEverywhere --app-version 2.0.0 --vendor GitHubEverywhere --dest "$run/windows" --input $inputDir --main-jar GitHubEverywhere.jar --main-class everywhere.GitHubEverywhere --icon build/GitHubEverywhere.ico --java-options "--enable-native-access=ALL-UNNAMED" --add-modules "java.base,java.desktop,java.logging,java.net.http,java.sql,java.naming,java.management,jdk.crypto.ec,jdk.crypto.mscapi,jdk.unsupported"
+    Invoke-BuildTool jpackage --type app-image --name GitHubEverywhere --app-version 2.2.2 --vendor GitHubEverywhere --dest "$run/windows" --input $inputDir --main-jar GitHubEverywhere.jar --main-class everywhere.GitHubEverywhere --icon build/GitHubEverywhere.ico --java-options "--enable-native-access=ALL-UNNAMED" --add-modules "java.base,java.desktop,java.logging,java.net.http,java.sql,java.naming,java.management,jdk.crypto.ec,jdk.crypto.mscapi,jdk.unsupported"
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path "$run/windows").Path, "$PSScriptRoot/$run/GitHubEverywhere-Windows-x64.zip")
     Copy-Item "$run/GitHubEverywhere-Windows-x64.zip" -Destination dist -Force
-    Copy-Item "dist/GitHubEverywhere-Windows-x64.zip" -Destination "dist/GitHubEverywhere-Windows-x64-2.0.0.zip" -Force
+    Copy-Item "dist/GitHubEverywhere-Windows-x64.zip" -Destination "dist/GitHubEverywhere-Windows-x64-2.2.2.zip" -Force
     $destination = "dist/GitHubEverywhere"
     $running = @(Get-Process -Name GitHubEverywhere -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Path)
     if ($running -contains (Join-Path $PSScriptRoot "dist\GitHubEverywhere\GitHubEverywhere.exe")) {
-        $destination = "dist/GitHubEverywhere-2.0.0"
-        if ($running -contains (Join-Path $PSScriptRoot "dist\GitHubEverywhere-2.0.0\GitHubEverywhere.exe")) {
-            $destination = "dist/GitHubEverywhere-2.0.0-" + [DateTime]::UtcNow.Ticks
+        $destination = "dist/GitHubEverywhere-2.2.2"
+        if ($running -contains (Join-Path $PSScriptRoot "dist\GitHubEverywhere-2.2.2\GitHubEverywhere.exe")) {
+            $destination = "dist/GitHubEverywhere-2.2.2-" + [DateTime]::UtcNow.Ticks
         }
     }
     New-Item -ItemType Directory -Force -Path $destination | Out-Null

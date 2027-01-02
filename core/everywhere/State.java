@@ -18,8 +18,8 @@ final class State {
     Feed.Cursor cursor = new Feed.Cursor();
     int position;
     // Preserve the topmost card independently of the project being read.
-    int firstCard=-1, cardOffset;
-    String sealedKey = ""; // 2.0.0 import only
+    int firstCard=-1, cardOffset, sheet;
+    String sealedKey = ""; // Imported from single-provider installations
     ArrayList<ModelProfile> models=new ArrayList<>();
     String defaultModel="";
     LinkedHashMap<String,String> summarySources=new LinkedHashMap<>();
@@ -30,6 +30,36 @@ final class State {
     String dailyKey="";
     long after;
     ArrayList<Project> blocked=new ArrayList<>();
+    ArrayList<Project> dismissed=new ArrayList<>(),less=new ArrayList<>();
+    LinkedHashSet<String> mutedOwners=new LinkedHashSet<>();
+    LinkedHashMap<String,LinkedHashSet<String>> folders=new LinkedHashMap<>();
+    LinkedHashMap<String,String> reviews=new LinkedHashMap<>();
+    Options options=new Options();
+    static final class Options {
+        int personal=55, exploration=25, small=30, diversity=70, revisit=0;
+        int font=1,density=1,picture=1,view;
+        boolean evaluate;
+        int textDelta(){return (font-1)*2;}
+        Options copy(){
+            Options o=new Options();
+            o.personal=personal;o.exploration=exploration;o.small=small;o.diversity=diversity;o.revisit=revisit;
+            o.view=view;o.font=font;o.density=density;o.picture=picture;o.evaluate=evaluate;return o;
+        }
+    }
+    boolean hidden(Project p){return contains(blocked,p)||mutedOwners.contains(p.owner().toLowerCase(Locale.ROOT));}
+    boolean rejected(Project p){return hidden(p)||contains(dismissed,p)||contains(less,p);}
+    List<String> memberships(Project p){
+        List<String> result=new ArrayList<>();
+        for(Map.Entry<String,LinkedHashSet<String>> f:folders.entrySet())if(f.getValue().contains(Feed.key(p)))result.add(f.getKey());
+        return result;
+    }
+    static boolean folderName(String s){
+        return s!=null && !s.trim().isEmpty() && s.length()<=24 && !s.matches("(?s).*\\p{Cntrl}.*")
+                && !"全部收藏".equals(s) && !"未分类".equals(s);
+    }
+    void assign(String folder,Project p){
+        if(folderName(folder))folders.computeIfAbsent(folder,k->new LinkedHashSet<>()).add(Feed.key(p));
+    }
 
     void copyStream(State source){
         feed=new ArrayList<>(source.feed);
@@ -37,12 +67,12 @@ final class State {
         cursor=new Feed.Cursor(source.cursor);
         firstCard=source.firstCard;
         position=source.position;
-        cardOffset=source.cardOffset;
+        cardOffset=source.cardOffset;sheet=source.sheet;
     }
 
     void resetStream(){
         feed.clear();batches.clear();cursor=new Feed.Cursor();
-        firstCard=position=cardOffset=0;
+        firstCard=position=cardOffset=sheet=0;
     }
 
     void removeFromStream(Project p){
@@ -61,6 +91,7 @@ final class State {
             feed.remove(i);
             if(i<firstCard)firstCard--;
             else if(i==firstCard)cardOffset=0;
+            if(i==position)sheet=0;
             if(i<position)position--;
         }
         firstCard=Math.max(0,Math.min(firstCard,feed.size()-1));
@@ -74,6 +105,7 @@ final class State {
             State s = GSON.fromJson(in, State.class);
             if (s == null || s.tags == null || s.saved == null || s.history == null || s.feed == null ||
                     s.cursor == null || s.summaries == null) throw new IOException("invalid state");
+            if(s.options.view<0||s.options.view>2)s.options.view=0;
             s.position = Math.max(0, Math.min(s.feed.size()-1, s.position));
             s.summaries.values().removeIf(value -> !Chinese.readable(value));
             s.translations.values().removeIf(value -> !Chinese.readable(value));
@@ -122,7 +154,7 @@ final class State {
         s.cursor = new Feed.Cursor(cursor);
         s.position = position;
         s.firstCard=firstCard;
-        s.cardOffset=cardOffset;
+        s.cardOffset=cardOffset;s.sheet=sheet;
         s.sealedKey = sealedKey;
         for(ModelProfile m:models)s.models.add(new ModelProfile(m));
         s.defaultModel=defaultModel;
@@ -132,6 +164,9 @@ final class State {
         s.daily.addAll(daily);s.dailyKey=dailyKey;
         s.after=after;
         s.blocked.addAll(blocked);
+        s.dismissed.addAll(dismissed);s.less.addAll(less);s.mutedOwners.addAll(mutedOwners);
+        s.reviews.putAll(reviews);s.options=options.copy();
+        for(Map.Entry<String,LinkedHashSet<String>> f:folders.entrySet())s.folders.put(f.getKey(),new LinkedHashSet<>(f.getValue()));
         return s;
     }
 

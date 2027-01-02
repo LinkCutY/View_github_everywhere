@@ -2,11 +2,11 @@
 ;
 ; 用法：在仓库根目录先完成 Windows 构建（dist/GitHubEverywhere 为 jpackage 生成的 app-image），然后运行
 ;   makensis installer/GitHubEverywhere.nsi
-; 生成 dist/GitHubEverywhere-Setup-2.0.0.exe。安装到当前用户目录，无需管理员权限。
+; 生成 dist/GitHubEverywhere-Setup-2.2.2.exe。安装到当前用户目录，无需管理员权限。
 ;
 ; 脚本内的路径相对于本文件所在目录（installer/）。可选定义（makensis /D名称=值）：
 ;   APPIMAGE    应用目录，默认 ..\dist\GitHubEverywhere
-;   OUTFILE     输出文件，默认 ..\dist\GitHubEverywhere-Setup-2.0.0.exe
+;   OUTFILE     输出文件，默认 ..\dist\GitHubEverywhere-Setup-2.2.2.exe
 ;   ICONFILE    安装程序图标，默认 GitHubEverywhere.ico
 ;   LICENSEFILE 许可文本，默认 ..\LICENSE
 
@@ -24,7 +24,7 @@ Unicode true
 
 !define APP_NAME "GitHubEverywhere"
 !define APP_DISPLAY "GitHubEverywhere"
-!define APP_VERSION "2.0.0"
+!define APP_VERSION "2.2.2"
 !define APP_PUBLISHER "GitHubEverywhere"
 !define APP_EXE "GitHubEverywhere.exe"
 !define APP_URL "https://github.com/LinkCutY/GitHubEverywhere"
@@ -57,7 +57,7 @@ SetCompressor /SOLID lzma
 
 !define MUI_WELCOMEPAGE_TITLE_3LINES
 !define MUI_WELCOMEPAGE_TITLE "欢迎安装 ${APP_DISPLAY} ${APP_VERSION}"
-!define MUI_WELCOMEPAGE_TEXT "GitHubEverywhere是一款中文桌面应用，直接连接 GitHub，按兴趣标签和最近浏览记录推荐公开仓库，内置离线英译中翻译和可选的 DeepSeek 中文摘要。$\r$\n$\r$\n程序将安装到当前用户目录，不需要管理员权限，也不会安装后台服务。$\r$\n$\r$\n点“下一步”继续。"
+!define MUI_WELCOMEPAGE_TEXT "GitHubEverywhere是一款中文桌面应用，直接连接 GitHub，按兴趣标签和最近浏览记录推荐公开仓库，内置离线英译中翻译和可选的多模型中文摘要。$\r$\n$\r$\n程序将安装到当前用户目录，不需要管理员权限，也不会安装后台服务。$\r$\n$\r$\n点“下一步”继续。"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "${LICENSEFILE}"

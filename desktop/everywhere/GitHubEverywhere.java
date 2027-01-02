@@ -30,16 +30,22 @@ public final class GitHubEverywhere extends JPanel implements Host {
         MouseAdapter mouse=new MouseAdapter(){
             public void mousePressed(MouseEvent e){
                 if(animation!=null)animation.stop();
+                ui.views.start(e.getX(),e.getY());
+                ui.beginSlide(e.getX(),e.getY());
                 pending=0;dragged=false;startY=lastY=e.getY();requestFocusInWindow();
             }
             public void mouseDragged(MouseEvent e){
                 if(!SwingUtilities.isLeftMouseButton(e))return;
+                if(ui.views.move(e.getX(),e.getY())){dragged=ui.views.dragging;return;}
+                if(app.reader.single()||app.reader.menu)return;
+                if(ui.slide(e.getX(),e.getY())){dragged=true;return;}
                 if(Math.abs(e.getY()-startY)>4)dragged=true;
                 if(dragged){app.scrollBy(lastY-e.getY());lastY=e.getY();}
             }
             public void mouseReleased(MouseEvent e){
+                if(SwingUtilities.isRightMouseButton(e)){ui.feedbackAt(e.getX(),e.getY());return;}
                 if(!SwingUtilities.isLeftMouseButton(e))return;
-                if(dragged || Math.abs(e.getY()-startY)>8)return;
+                if(ui.views.release(e.getX(),e.getY(),false) || dragged || Math.abs(e.getY()-startY)>8)return;
                 Runnable action=ui.hit(e.getX(),e.getY());
                 if(action!=null)action.run();
             }
@@ -50,13 +56,21 @@ public final class GitHubEverywhere extends JPanel implements Host {
             }
             public void mouseExited(MouseEvent e){ui.hoverX=ui.hoverY=-1;repaint();}
             public void mouseWheelMoved(MouseWheelEvent e){
-                glide(e.getPreciseWheelRotation()*78);
+                if(app.reader.single())ui.views.wheel(e.getPreciseWheelRotation(),e.isShiftDown());
+                else glide(e.getPreciseWheelRotation()*78);
             }
         };
         addMouseListener(mouse);addMouseMotionListener(mouse);addMouseWheelListener(mouse);
         addKeyListener(new KeyAdapter(){
             public void keyPressed(KeyEvent e){
+                if(app.reader.menu){
+                    if(e.getKeyCode()==KeyEvent.VK_ESCAPE)app.back();
+                    return;
+                }
                 switch(e.getKeyCode()){
+                    case KeyEvent.VK_LEFT:if(app.reader.single())ui.views.step(-1,true);break;
+                    case KeyEvent.VK_RIGHT:if(app.reader.single())ui.views.step(1,true);break;
+                    case KeyEvent.VK_F11:if(app.page==App.HOME && app.zoom==null)app.extra.immersion();break;
                     case KeyEvent.VK_F:if(e.isControlDown())app.promptSearch();break;
                     case KeyEvent.VK_DOWN:glide(72);break;
                     case KeyEvent.VK_UP:glide(-72);break;
@@ -71,11 +85,12 @@ public final class GitHubEverywhere extends JPanel implements Host {
         });
     }
     void glide(double pixels){
+        if(app.reader.single()){ui.views.step(pixels<0?-1:1,false);return;}
         if(scrollPage!=app.page || pending*pixels<0)pending=0;
         scrollPage=app.page;
         pending+=pixels;
         if(animation==null)animation=new Timer(14,e->{
-            if(scrollPage!=app.page || Math.abs(pending)<0.5){
+            if(app.reader.single() || scrollPage!=app.page || Math.abs(pending)<0.5){
                 pending=0;animation.stop();return;
             }
             int step=(int)Math.copySign(Math.ceil(Math.abs(pending)*.31),pending);
@@ -102,7 +117,7 @@ public final class GitHubEverywhere extends JPanel implements Host {
     public boolean systemHosts(String mappings)throws Exception{return WindowsHosts.request(mappings);}
     public boolean systemDark(){return WindowsTheme.dark();}
     public void applyTheme(boolean dark){
-        setBackground(new Color(dark?0xff11131f:Screen.LIGHT_BG));
+        setBackground(new Color(dark?Screen.DARK_BG:Screen.LIGHT_BG));
         WindowsTheme.dialogs(dark);
     }
     public PreviewCache.Decoder decoder(){return AwtInk::decode;}

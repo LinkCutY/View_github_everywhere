@@ -79,7 +79,7 @@ final class PreviewCache {
             HttpsURLConnection c=(HttpsURLConnection)uri.toURL().openConnection();
             try{
                 c.setConnectTimeout(5500);c.setReadTimeout(8500);
-                c.setRequestProperty("User-Agent","GitHubEverywhere-Desktop-Android/2.0");
+                c.setRequestProperty("User-Agent","GitHubEverywhere-Desktop-Android/2.1");
                 c.setRequestProperty("Accept","image/gif,image/png,image/jpeg");
                 c.setInstanceFollowRedirects(false);
                 int status=c.getResponseCode();
@@ -162,19 +162,22 @@ final class PreviewCache {
                             empty.add(id);
                             if(empty.size()>300)empty.remove(empty.iterator().next());
                         }else{
-                            cache.put(id,result);
-                            long weight=0;
-                            for(Picture pic:cache.values())weight+=cost(pic);
-                            while(cache.size()>1 && (cache.size()>10 || weight>34_000_000)){
-                                String oldest=cache.keySet().iterator().next();
-                                weight-=cost(cache.remove(oldest));
-                            }
+                            remember(id,result);
                             app.host.draw();
                         }
                     }
                     pump();
                 },0);
             });
+        }
+    }
+    void remember(String id,Picture picture){
+        cache.put(id,picture);
+        long weight=0;
+        for(Picture pic:cache.values())weight+=cost(pic);
+        while(cache.size()>1 && (cache.size()>10 || weight>34_000_000)){
+            String oldest=cache.keySet().iterator().next();
+            weight-=cost(cache.remove(oldest));
         }
     }
     private long cost(Picture p){return (long)p.width*p.height*4+(p.motion?9000000:0);}

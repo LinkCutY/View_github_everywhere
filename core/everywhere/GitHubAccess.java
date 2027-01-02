@@ -93,7 +93,7 @@ final class GitHubAccess {
         if(active==null || !url.startsWith("https://"))return null;
         String host=URI.create(url).getHost();
         if(host==null || !current().containsKey(host) || retry.getOrDefault(host,0L)>System.currentTimeMillis())return null;
-        Request req=new Request.Builder().url(url).header("Accept",accept).header("User-Agent","GitHubEverywhere/2.0").build();
+        Request req=new Request.Builder().url(url).header("Accept",accept).header("User-Agent","GitHubEverywhere/2.1").build();
         try(Response res=active.newCall(req).execute()){
             if(!res.isSuccessful() || res.body()==null)return null;
             ByteArrayOutputStream bytes=new ByteArrayOutputStream();
@@ -110,7 +110,7 @@ final class GitHubAccess {
     private static int test(String host,String ip){
         OkHttpClient route=direct(Collections.singletonMap(host,ip));
         long start=System.nanoTime();
-        Request r=new Request.Builder().url("https://"+host+"/").head().header("User-Agent","GitHubEverywhere/2.0").build();
+        Request r=new Request.Builder().url("https://"+host+"/").head().header("User-Agent","GitHubEverywhere/2.1").build();
         try(Response result=route.newCall(r).execute()){
             if(result.handshake()!=null && (result.code()<400 || result.code()==404))
                 return Math.max(1,(int)TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-start));

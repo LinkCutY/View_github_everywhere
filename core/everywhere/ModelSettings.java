@@ -93,6 +93,12 @@ final class ModelSettings {
         if(choices!=null)app.scroll=0;
         invalidate();app.host.draw();
     }
+    void route(int index){
+        if(!draft.windowsDeepSeek())return;
+        invalidate();
+        draft.route=ModelProfile.Route.values()[index];
+        app.host.draw();
+    }
     void number(boolean parallel){
         String range=parallel?"1～5":"5～300";
         app.host.edit(parallel?"摘要并发数":"请求超时（秒）","可输入 "+range+" 的整数",

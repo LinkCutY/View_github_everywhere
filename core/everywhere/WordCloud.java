@@ -4,9 +4,12 @@ import java.util.*;
 
 // Stable placement keeps words under the pointer during scrolling and redraws.
 final class WordCloud {
-    static final int[] NIGHT={0xffc0acff,0xff60ded8,0xff87b5ff,0xffc389ff,0xff88cbff,0xff74e4bd,0xffaaa6ff};
-    static final int[] DAY={0xff5634be,0xff037b79,0xff3256b5,0xff8643b1,0xff206ea6,0xff097856,0xff5b5ab9};
-    static int color(int rank,boolean dark){return (dark?NIGHT:DAY)[rank%DAY.length];}
+    static int color(int rank,boolean dark){
+        if(rank==0)return dark?0xffecac86:0xffa64824;
+        if(rank<4)return dark?0xfff3f1eb:0xff20262a;
+        if(rank<9)return dark?0xffc2ccc8:0xff465652;
+        return dark?0xff9ea9b0:0xff68767e;
+    }
     static final class Word {
         String slug,label;
         float x,y,w,h,font;
@@ -27,35 +30,55 @@ final class WordCloud {
         if(counts.isEmpty())return;
         int max=Collections.max(counts.values()),i=0;
         Set<String> used=new HashSet<>();
+        List<Word> pool=new ArrayList<>();
+        float available=w-30;
         for(Map.Entry<String,Integer> entry:counts.entrySet()){
-            if(i>=70)break;
+            if(i>=52)break;
             Word word=new Word();
-            word.slug=entry.getKey();
-            word.rank=i;
-            float frequency=entry.getValue()/(float)max;
-            float importance=(float)Math.pow(frequency,.80)/(float)Math.pow(1+.24*i,.47);
-            float cap=Math.min(width*.118f,width<490?41:54);
-            word.font=11+(cap-11)*importance;
+            word.slug=entry.getKey();word.rank=i++;
             String label=state.topic(word.slug);
             if(!used.add(label))label=word.slug;
-            float limit=width*(i==0?.72f:i<6?.54f:.41f);
-            word.font=Math.max(11,Math.min(word.font,word.font*limit/Math.max(1,ink.width(label,word.font,true))));
-            word.label=ink.fit(label,limit,word.font,true);
-            word.w=ink.width(word.label,word.font,true)+Math.max(11,word.font*.44f);
-            word.h=word.font*1.22f+5;
-            // Evaluate positions around the centre. Reserve more space for large labels.
-            for(int step=0;step<1700;step++){
-                double angle=step*2.399963+i*.78;
-                double r=.0158*Math.sqrt(step);
-                float cx=(float)(.5+r*Math.cos(angle)),cy=(float)(.5+r*Math.sin(angle));
-                word.x=width*cx-word.w/2;word.y=height*cy-word.h/2;
-                if(word.x<10 || word.y<10 || word.x+word.w>width-10 || word.y+word.h>height-10)continue;
-                if(Math.pow(Math.abs(cx-.5)*2,2.7)+Math.pow(Math.abs(cy-.5)*2,2.7)>.95)continue;
-                boolean overlap=false;
-                for(Word placed:words)if(word.intersects(placed)){overlap=true;break;}
-                if(!overlap){words.add(word);break;}
+            double ratio=Math.pow(entry.getValue()/(float)max,.84);
+            float cap=Math.min(w*.114f,w<490?40:52);
+            word.font=(float)(13+(cap-13)*ratio);
+            float maxWidth=available*(word.rank<3?.77f:.54f)-22;
+            word.font=Math.max(13,Math.min(word.font,word.font*maxWidth/Math.max(1,ink.width(label,word.font,word.rank<4))));
+            word.label=ink.fit(label,maxWidth,word.font,word.rank<4);
+            float tw=ink.width(word.label,word.font,word.rank<4);
+            word.w=tw+5+ink.width(""+entry.getValue(),11,false);
+            word.h=Math.max(27,word.font*1.18f+2);
+            pool.add(word);
+        }
+        // Pack a few balanced lines around the most common topics. All words
+        // keep a horizontal baseline and a little breathing room for tapping.
+        List<List<Word>> lines=new ArrayList<>();
+        float usedHeight=0,space=w<480?15:23;
+        while(!pool.isEmpty()){
+            List<Word> row=new ArrayList<>();
+            float taken=0,high=0;
+            for(Iterator<Word> it=pool.iterator();it.hasNext();){
+                Word word=it.next();
+                if(taken+word.w>available || usedHeight+word.h>h-20)continue;
+                taken+=word.w+space;
+                high=Math.max(high,word.h);
+                row.add(word);it.remove();
+                if(taken>available*.90f)break;
             }
-            i++;
+            if(row.isEmpty())break;
+            usedHeight+=high+7;
+            if(lines.size()%2==0)lines.add(row);else lines.add(0,row);
+        }
+        float y=(h-usedHeight+7)/2;
+        for(List<Word> row:lines){
+            float high=0,span=-space;
+            for(Word word:row){high=Math.max(high,word.h);span+=word.w+space;}
+            if(row.size()>=3)Collections.swap(row,0,row.size()/2);
+            float left=(w-span)/2;
+            for(Word word:row){
+                word.x=left;word.y=y+(high-word.h)/2;
+                words.add(word);left+=word.w+space;
+            }
+            y+=high+7;
         }
     }
 }

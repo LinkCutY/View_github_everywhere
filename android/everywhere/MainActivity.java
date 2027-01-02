@@ -35,11 +35,17 @@ public final class MainActivity extends Activity implements Host {
         setContentView(root);
         if(Build.VERSION.SDK_INT>=33){
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
-                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->{if(!app.back())finish();});
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::navigateBack);
         }
         app.launch();
     }
-    @Override public void onBackPressed(){ if(!app.back())super.onBackPressed(); }
+    private void navigateBack(){
+        // Android may reserve an edge swipe before GestureDetector sees it.
+        // On a continuation sheet, let that gesture page back within the project.
+        if(app.reader.single() && app.state.sheet>0 && app.reader.turn(-1,true))return;
+        if(!app.back())finish();
+    }
+    @Override public void onBackPressed(){ navigateBack(); }
     @Override public void onStop(){app.persist();super.onStop();}
     @Override public void onDestroy(){app.close();main.removeCallbacksAndMessages(null);super.onDestroy();}
     public void draw(){if(surface!=null)surface.invalidate();}
@@ -48,12 +54,18 @@ public final class MainActivity extends Activity implements Host {
         return (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
             ==android.content.res.Configuration.UI_MODE_NIGHT_YES;
     }
+    private int barColor;
     public void applyTheme(boolean dark){
-        int color=dark?0xff10121e:Screen.LIGHT_BG;
+        syncBars(dark,false);
+    }
+    private void syncBars(boolean dark,boolean story){
+        int color=story?Screen.DARK_BG:dark?Screen.DARK_PANEL:Screen.WHITE;
+        if(barColor==color)return;
+        barColor=color;
         root.setBackgroundColor(color);
-        getWindow().getDecorView().setSystemUiVisibility(dark?0:
+        getWindow().getDecorView().setSystemUiVisibility(dark||story?0:
                 View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(dark?0xff1b1e2e:Screen.WHITE);
+        getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(color);
     }
     @Override public void onConfigurationChanged(android.content.res.Configuration config){
         super.onConfigurationChanged(config);
@@ -154,27 +166,30 @@ public final class MainActivity extends Activity implements Host {
     }
     void searchDialog(boolean smart,String hint,Consumer<String> accept){
         boolean night=app.dark;
-        int bg=night?0xff1b1e2e:Color.WHITE,ink=night?0xfff3f4ff:0xff191d32;
-        int muted=night?0xffbcc2d9:0xff596480,tint=night?0xff333054:0xffeeeafe,purple=night?0xffc1b6ff:0xff6044ca;
+        int bg=night?Screen.DARK_PANEL:Color.WHITE,ink=night?0xfff3f4ff:0xff191d32;
+        int muted=night?0xffbcc2d9:0xff596480,purple=night?0xffc1b6ff:0xff6044ca;
         Dialog dlg=new Dialog(this,dialogTheme());dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout pane=new LinearLayout(this);pane.setOrientation(LinearLayout.VERTICAL);
-        pane.setBackground(round(bg,22));pane.setPadding(dp(22),dp(20),dp(22),dp(18));
+        pane.setBackground(round(bg,6));pane.setPadding(dp(22),dp(20),dp(22),dp(18));
         pane.addView(caption(smart?"AI 搜索":"搜索项目",20,ink,true));
-        TextView lead=caption(smart?hint:"输入关键词、作者或 #话题，支持模糊匹配",13,muted,false);
-        lead.setPadding(0,dp(9),0,dp(16));pane.addView(lead);
+        if(smart){
+            TextView lead=caption(hint,13,muted,false);
+            lead.setPadding(0,dp(9),0,0);pane.addView(lead);
+        }
         EditText field=new EditText(new ContextThemeWrapper(this,dialogTheme()));field.setSingleLine(true);
-        field.setHint(smart?"例如，离线整理照片":"例如，机器学习");field.setTextColor(ink);field.setHintTextColor(muted);
+        field.setHint(smart?"描述所需功能":"关键词、作者或 #话题");field.setTextColor(ink);field.setHintTextColor(muted);
         field.setTextSize(16);field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
-        android.graphics.drawable.GradientDrawable well=round(night?0xff10121e:0xfff7f8fd,13);
+        android.graphics.drawable.GradientDrawable well=round(night?Screen.DARK_BG:Screen.LIGHT_BG,4);
         well.setStroke(dp(1),purple);field.setBackground(well);field.setPadding(dp(14),0,dp(14),0);
-        pane.addView(field,-1,dp(50));
+        LinearLayout.LayoutParams input=new LinearLayout.LayoutParams(-1,dp(50));
+        input.topMargin=dp(16);pane.addView(field,input);
         LinearLayout actions=new LinearLayout(this);actions.setGravity(Gravity.END);
         actions.setPadding(0,dp(20),0,0);pane.addView(actions);
         Runnable submit=()->{String s=field.getText().toString().trim();if(!s.isEmpty()){dlg.dismiss();accept.accept(s);}};
         field.setOnEditorActionListener((v,id,ev)->{if(id==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH){submit.run();return true;}return false;});
         for(int i=0;i<2;i++){
             boolean ok=i==1;TextView b=caption(ok?"搜索":"取消",15,ok?Color.WHITE:purple,true);
-            b.setGravity(Gravity.CENTER);b.setBackground(round(ok?0xff654cde:tint,12));
+            b.setGravity(Gravity.CENTER);b.setBackground(round(ok?0xff654cde:bg,4));
             b.setOnClickListener(v->{if(ok)submit.run();else dlg.dismiss();});
             LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(dp(ok?92:76),dp(43));
             size.leftMargin=dp(10);actions.addView(b,size);
@@ -202,8 +217,13 @@ public final class MainActivity extends Activity implements Host {
                 @Override public boolean onDown(MotionEvent e) {
                     interrupted=!scroller.isFinished() && scroller.getCurrVelocity()>80*density;
                     scroller.forceFinished(true);
+                    ui.views.start(e.getX()/unit,e.getY()/unit);
+                    ui.beginSlide(e.getX()/unit,e.getY()/unit);
                     carry=0;
                     return true;
+                }
+                @Override public void onLongPress(MotionEvent e){
+                    if(!interrupted)ui.feedbackAt(e.getX()/unit,e.getY()/unit);
                 }
                 @Override public boolean onSingleTapUp(MotionEvent e) {
                     if(interrupted)return true;
@@ -213,11 +233,12 @@ public final class MainActivity extends Activity implements Host {
                     return true;
                 }
                 @Override public boolean onScroll(MotionEvent e1,MotionEvent e2,float dx,float dy){
-                    scrollPixels(dy);
+                    if(ui.views.move(e2.getX()/unit,e2.getY()/unit) || app.reader.single() || app.reader.menu)return true;
+                    if(!ui.slide(e2.getX()/unit,e2.getY()/unit))scrollPixels(dy);
                     return true;
                 }
                 @Override public boolean onFling(MotionEvent e1,MotionEvent e2,float vx,float vy){
-                    if(Math.abs(vy)<Math.abs(vx))return false;
+                    if(app.reader.single() || app.reader.menu || ui.slide(e2.getX()/unit,e2.getY()/unit) || Math.abs(vy)<Math.abs(vx))return false;
                     int cap=Math.round(4500*unit);
                     previous=0;flingPage=app.page;
                     scroller.fling(0,0,0,Math.max(-cap,Math.min(cap,Math.round(-vy))),
@@ -226,7 +247,7 @@ public final class MainActivity extends Activity implements Host {
                     return true;
                 }
             });
-            gestures.setIsLongpressEnabled(false);
+            gestures.setIsLongpressEnabled(true);
             gestures.setOnDoubleTapListener(null);
         }
         void scrollPixels(float pixels){
@@ -246,13 +267,23 @@ public final class MainActivity extends Activity implements Host {
         }
         protected void onDraw(Canvas canvas){
             super.onDraw(canvas);
-            unit=Math.min(density,Math.min(getHeight()/580f,getWidth()/320f));
+            boolean wide=getWidth()>getHeight();
+            unit=Math.min(density,Math.min(getHeight()/(wide?300f:540f),getWidth()/(wide?500f:320f)));
             if(unit<=0)return;
             canvas.save();canvas.scale(unit,unit);
             ui.paint(new DroidInk(canvas),getWidth()/unit,getHeight()/unit);
             canvas.restore();
+            syncBars(app.dark,app.zoom!=null || ui.phone && app.page==App.HOME &&
+                    app.state.options.view==1 && app.current()!=null);
         }
-        @Override public boolean onTouchEvent(MotionEvent event) {return gestures.onTouchEvent(event);}
+        @Override public boolean onTouchEvent(MotionEvent event) {
+            boolean handled=gestures.onTouchEvent(event);
+            int action=event.getActionMasked();
+            if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL){
+                if(ui.views.release(event.getX()/unit,event.getY()/unit,action==MotionEvent.ACTION_CANCEL))return true;
+            }
+            return handled;
+        }
         @Override public boolean performClick(){super.performClick();return true;}
     }
 }

@@ -11,16 +11,12 @@ final class SearchPanel extends JPanel {
     private final Color bg, text, muted, well, accent, soft;
     private final boolean dark;
     static Font type(boolean strong,int size){
-        for(String name:new String[]{"Microsoft YaHei UI","Microsoft YaHei","SimSun","Dialog"}){
-            Font font=new Font(name,strong?Font.BOLD:Font.PLAIN,size);
-            if(font.canDisplayUpTo("中文搜索项目开源Linux")<0)return font;
-        }
-        return new Font(Font.DIALOG,Font.PLAIN,size);
+        return AwtInk.font("中文搜索项目开源Linux",size,strong);
     }
     SearchPanel(String title,String hint,boolean secret,boolean dark,Consumer<String> done,Runnable close){
         this.dark=dark;
-        bg=new Color(dark?0x191c2d:0xffffff);text=new Color(dark?0xf4f4ff:0x16182d);
-        muted=new Color(dark?0xb2b8d1:0x58617c);well=new Color(dark?0x101322:0xf6f7fc);
+        bg=new Color(dark?Screen.DARK_PANEL:Screen.WHITE);text=new Color(dark?0xf4f4ff:0x16182d);
+        muted=new Color(dark?0xb2b8d1:0x58617c);well=new Color(dark?Screen.DARK_BG:Screen.LIGHT_BG);
         soft=new Color(dark?0x2b2e48:0xeeeefd);accent=new Color(dark?0xb5abff:0x5c45cd);
         boolean search=title.startsWith("搜索"), smart=title.contains("功能");
         setOpaque(false);setBorder(new EmptyBorder(23,26,21,26));
@@ -30,7 +26,7 @@ final class SearchPanel extends JPanel {
         head.add(Box.createHorizontalGlue());
         head.add(button("×",false,close,32,32));
         add(head);gap(9);
-        String help=search&&!smart?"输入项目名、关键词或 #话题，支持近似拼写和中文标签":hint;
+        String help=search&&!smart?"项目名、作者或 #话题":hint;
         for(int pos=0;pos<help.length();){
             int end=pos+1;FontMetrics fm=getFontMetrics(type(false,13));
             while(end<help.length() && fm.stringWidth(help.substring(pos,end+1))<466)end++;
@@ -45,9 +41,9 @@ final class SearchPanel extends JPanel {
         JPanel input=new JPanel(new BorderLayout()){
             protected void paintComponent(Graphics g){
                 Graphics2D p=(Graphics2D)g.create();smooth(p);
-                p.setColor(well);p.fillRoundRect(0,0,getWidth(),getHeight(),24,24);
+                p.setColor(well);p.fillRoundRect(0,0,getWidth(),getHeight(),8,8);
                 p.setColor(field.isFocusOwner()?accent:soft);p.setStroke(new BasicStroke(1.6f));
-                p.drawRoundRect(1,1,getWidth()-3,getHeight()-3,22,22);
+                p.drawRoundRect(1,1,getWidth()-3,getHeight()-3,8,8);
                 if(search){p.setColor(muted);p.drawOval(17,16,13,13);p.drawLine(29,28,35,34);}
                 p.dispose();
             }
@@ -72,7 +68,6 @@ final class SearchPanel extends JPanel {
         }
         gap(24);
         JPanel actions=row();
-        if(search)actions.add(label("Enter 搜索    Esc 关闭",12,false,muted));
         actions.add(Box.createHorizontalGlue());
         Runnable submit=()->{
             String value=secret?new String(((JPasswordField)field).getPassword()):field.getText();
@@ -93,8 +88,8 @@ final class SearchPanel extends JPanel {
     }
     protected void paintComponent(Graphics g){
         Graphics2D p=(Graphics2D)g.create();smooth(p);
-        p.setColor(bg);p.fillRoundRect(0,0,getWidth(),getHeight(),30,30);
-        p.setColor(dark?new Color(0x3e425f):new Color(0xe1e3ef));p.drawRoundRect(0,0,getWidth()-1,getHeight()-1,30,30);
+        p.setColor(bg);p.fillRect(0,0,getWidth(),getHeight());
+        p.setColor(dark?new Color(0x3e425f):new Color(0xe1e3ef));p.drawRect(0,0,getWidth()-1,getHeight()-1);
         p.dispose();
     }
     private JPanel row(){
@@ -110,7 +105,8 @@ final class SearchPanel extends JPanel {
                 Graphics2D p=(Graphics2D)canvas.create();smooth(p);
                 boolean over=getModel().isRollover()||isFocusOwner();
                 p.setColor(primary?new Color(over?0x7963f3:0x654cde):over?(dark?new Color(0x403d68):new Color(0xdedaff)):soft);
-                p.fillRoundRect(0,0,getWidth(),getHeight(),h/2,h/2);p.dispose();super.paintComponent(canvas);
+                if(primary||over)p.fillRoundRect(0,0,getWidth(),getHeight(),8,8);
+                p.dispose();super.paintComponent(canvas);
             }
         };
         b.setFont(type(primary,s.equals("×")?20:h>=36?14:13));b.setForeground(primary?Color.WHITE:accent);
@@ -125,8 +121,6 @@ final class SearchPanel extends JPanel {
         SearchPanel panel=new SearchPanel(title,hint,secret,dark,accept,dialog::dispose);
         if(!secret){panel.field.setText(initial);panel.field.selectAll();}
         dialog.setContentPane(panel);dialog.pack();
-        if(dialog.getGraphicsConfiguration().getDevice().isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.TRANSLUCENT))
-            dialog.setShape(new java.awt.geom.RoundRectangle2D.Double(0,0,dialog.getWidth(),dialog.getHeight(),30,30));
         dialog.setLocationRelativeTo(owner);dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         SwingUtilities.invokeLater(panel.field::requestFocusInWindow);
         dialog.setVisible(true);panel.field.setText("");owner.requestFocusInWindow();

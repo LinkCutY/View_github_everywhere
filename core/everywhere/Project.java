@@ -6,6 +6,7 @@ import java.util.*;
 public final class Project {
     String name, language, description, pushed, license;
     int stars, forks;
+    String created="";
     ArrayList<String> topics = new ArrayList<>();
     private transient String explanation;
     private transient Long lastUpdate;
@@ -45,6 +46,7 @@ public final class Project {
         p.language = field(item, "language");
         p.description = field(item, "description").replaceAll("\\s+", " ");
         p.pushed = field(item, "pushed_at");
+        p.created=field(item,"created_at");
         p.stars = item.get("stargazers_count").getAsInt();
         p.forks = item.get("forks_count").getAsInt();
         if (item.has("topics") && item.get("topics").isJsonArray()) {
