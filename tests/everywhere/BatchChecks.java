@@ -38,9 +38,9 @@ final class BatchChecks {
             catch(InterruptedException e){Thread.currentThread().interrupt();}
             return p.name;
         }
-        @Override Article summarize(Project p,String key,String old,String doc)throws IOException{
+        @Override Article summarize(Project p,AIProvider provider,String old,String doc)throws IOException{
             check(doc.equals(p.name),"mixed up README");
-            check(key.equals("sk-example"),"wrong key");
+            check(provider.label().startsWith("DeepSeek"),"wrong provider");
             peak.accumulateAndGet(active.incrementAndGet(),Math::max);
             starts.add(p.name);
             try{
@@ -59,7 +59,7 @@ final class BatchChecks {
 
     static App app(Context h,Mock api,int count)throws Exception{
         App a=new App(h,Files.createTempDirectory(Paths.get("build"),"batch").toFile(),api);
-        a.summaries.reset("sk-example");
+        a.summaries.reset(Checks.official(api));
         for(int i=0;i<count;i++)a.state.feed.add(Checks.project("demo"+i,"python"));
         if(count>0)a.state.batches.add(count);
         a.updateBounds();
@@ -80,7 +80,7 @@ final class BatchChecks {
         for(Project p:a.state.feed)check(a.display(p).contains(" "+p.title()+" "),"out-of-order result mapping");
         a.close();
         start=System.nanoTime();
-        for(Project p:a.state.feed)api.summarize(p,"sk-example",null,api.evidence(p));
+        for(Project p:a.state.feed)api.summarize(p,Checks.official(api),null,api.evidence(p));
         long serial=TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-start);
         System.out.println("MOCK 20 cards, 100ms per reply: serial="+serial+"ms, batch="+parallel+"ms, peak="+api.peak.get());
     }
@@ -126,7 +126,7 @@ final class BatchChecks {
         App b=app(h,revoked,20);
         b.launch();
         h.until(()->revoked.documents.get()==SummaryQueue.READERS);
-        b.clearKey();
+        b.models.disable();
         revoked.beforeRead.countDown();
         h.idle(b);
         check(revoked.starts.isEmpty() && b.summaryCount()==0,"no paid request after key removal during document fetch");
@@ -137,7 +137,7 @@ final class BatchChecks {
         App c=app(h,stale,20);
         c.launch();
         h.until(()->stale.starts.size()==5);
-        c.clearKey();
+        c.models.disable();
         stale.gate.release(20);
         h.idle(c);
         check(stale.starts.size()==5 && c.summaryCount()==0,"ignore old in-flight callbacks");
@@ -178,8 +178,7 @@ final class BatchChecks {
         check(cold.starts.size()==20 && g.summaryCount()==20,"first network batch");
         g.close();
         Api fallback=new Api(){
-            @Override String request(String url,String type,String key,String body,int max)throws IOException{
-                check(key==null && body==null,"no secrets in README request");
+            @Override String request(String url,String type,int max)throws IOException{
                 if(url.startsWith(RAW))throw new Problem("missing",404);
                 check(url.startsWith(GITHUB+"/repos/"),"default README fallback");
                 return "仓库使用其他格式的项目说明。";

@@ -144,7 +144,10 @@ public final class GitHubEverywhere extends JPanel implements Host {
     }
     public String unseal(String value)throws Exception{return WindowsVault.unseal(value);}
     public void prompt(String title,String hint,boolean secret,Consumer<String> accept){
-        SearchPanel.show(this,title,hint,secret,app.dark,accept);
+        SearchPanel.show(this,title,hint,secret,app.dark,"",accept);
+    }
+    public void edit(String title,String hint,String initial,Consumer<String> accept){
+        SearchPanel.show(this,title,hint,false,app.dark,initial,accept);
     }
     public void confirm(String message,Runnable yes){
         int ok=JOptionPane.showOptionDialog(this,message,"GitHubEverywhere",JOptionPane.OK_CANCEL_OPTION,

@@ -10,7 +10,7 @@ public class AccessCheck {
         api.access=route;
         route.refresh();
         System.out.println("HTTPS tested "+route.candidates+" result "+route.latency+" "+route.status);
-        String meta=api.request(Api.RAW+"LinkCutY/GitHubEverywhere/HEAD/README.md","text/plain",null,null,120000);
+        String meta=api.request(Api.RAW+"LinkCutY/GitHubEverywhere/HEAD/README.md","text/plain",120000);
         if(meta.length()<400)throw new AssertionError("No GitHub data");
         System.out.println("PASS: repository data");
     }

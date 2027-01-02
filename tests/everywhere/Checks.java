@@ -20,7 +20,18 @@ public final class Checks {
         p.forks=883;p.pushed="2026-10-24";p.license="MIT";p.topics.add(tag);
         return p;
     }
+    static final String DEEPSEEK="https://api.deepseek.com/chat/completions";
+    static AIProvider official(Api api)throws IOException{
+        return api.provider(new ModelProfile(ModelProfile.Kind.DEEPSEEK),"sk-example");
+    }
     static class Fake extends Api {
+        @Override AIProvider provider(ModelProfile profile,String secret)throws IOException{
+            return new ChatProvider(profile,secret,(url,key,body,timeout,session)->
+                    request(url,"application/json",key,body,timeout));
+        }
+        @Override String request(String url,String accept,int limit)throws IOException{
+            return request(url,accept,null,null,limit);
+        }
         int requests,summaryCalls;
         boolean failRewrite;
         String document="Jupiter documents ![badge](https://example.org/logo) example";
@@ -181,7 +192,10 @@ public final class Checks {
         app.show(app.current());
         render(screen,"guide-detail",390,825);
         app.go(App.HOME);
-        app.summaries.reset("sk-example");
+        ModelProfile profile=new ModelProfile(ModelProfile.Kind.DEEPSEEK);
+        profile.protect(app.host,"sk-example");
+        app.state.models.add(profile);app.state.defaultModel=profile.id;
+        app.models.restore();
         for(int i=0;i<Math.min(app.end,8);i++){
             Project item=app.state.feed.get(i);
             String guide=app.state.guide(item);
@@ -199,6 +213,8 @@ public final class Checks {
     }
 
     public static void main(String[] args)throws Exception{
+        ProviderChecks.run();
+        ModelChecks.run();
         guideChecks();
         BatchChecks.run();
         FeatureChecks.run();
@@ -229,7 +245,7 @@ public final class Checks {
         s.history.add(project("old","test"));
         Feed f=new Feed(api,s,false);
         check(f.score(project("related","test"))>f.score(project("other","off")),"history ranking");
-        check(LONG_SUMMARY.length()>230 && api.summarize(s.history.get(0),"sk-example").summary.equals(WITH_EXAMPLE),"full summary with separate example");
+        check(LONG_SUMMARY.length()>230 && api.summarize(s.history.get(0),official(api),null,api.evidence(s.history.get(0))).summary.equals(WITH_EXAMPLE),"full summary with separate example");
         check(Chinese.slug("机器学习").equals("machine-learning") && Chinese.topic("developer-tools").equals("开发工具"),"tag mapping");
         check(!Chinese.readable("This is an English paragraph.") && !Chinese.readable("开源项目。This is an English paragraph."),"foreign text guard");
         check(Chinese.nativeIntro("使用 Python 开发。This tool uses Python.").equals("使用 Python 开发。"),"bilingual text");
@@ -242,8 +258,9 @@ public final class Checks {
         check(app.state.feed.size()==20 && app.state.history.size()==1,"first page");
         check(Chinese.readable(app.display(app.current())) && !app.display(app.current()).contains("A public project"),"no English before configuration");
         app.favorite(app.current());
-        app.promptKey();h.idle(app);
-        check(!app.state.sealedKey.isEmpty() && app.state.summaries.size()==20 && app.summaryCount()==20,"encryption/batch");
+        app.models.edit(new ModelProfile(ModelProfile.Kind.DEEPSEEK));
+        app.models.key();app.models.save();h.idle(app);
+        check(!app.models.active().sealed.isEmpty() && app.state.summaries.size()==20 && app.summaryCount()==20,"encryption/batch");
         check(app.state.intro(app.current()).equals("这是一个公开项目。"),"Chinese detail");
         app.focus();h.idle(app);
         check(api.summaryCalls==21 && app.state.history.size()==1,"summary cache, no artificial history");
@@ -298,13 +315,13 @@ public final class Checks {
         api.failRewrite=false;
         again.explainAgain(before);h.idle(again);
         check(api.summaryCalls==43 && again.display(before).equals(WITH_EXAMPLE),"manual rewrite with example");
-        again.clearKey();
+        again.models.edit(again.models.active());again.models.delete();
         again.go(App.TAGS);again.draft.clear();again.toggleTag("rust");again.applyTags();h.idle(again);
         check(again.state.feed.stream().filter(p->p.topics.contains("rust")).count()>=13 && !again.configured(),"tags and key deletion");
         again.favorite(again.state.saved.get(0));
         again.clearHistory();again.close();
         State stored=State.read(folder);
-        check(stored.history.isEmpty() && stored.saved.isEmpty() && stored.sealedKey.isEmpty(),"local cleanup");
+        check(stored.history.isEmpty() && stored.saved.isEmpty() && stored.sealedKey.isEmpty() && stored.models.isEmpty(),"local cleanup");
         screenshots();
         System.out.println("PASS: ratio, de-duplication, history ranking, README fallback, DeepSeek mock, DPAPI, paging, persistence, rendering");
     }

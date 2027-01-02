@@ -27,8 +27,9 @@ final class SummaryQueue {
     private final App app;
     private final ExecutorService documents=pool(READERS), writers=pool(WRITERS);
     private final Map<String,Job> jobs=new LinkedHashMap<>();
-    private String key="";
-    private int reading,writing,limit=WRITERS,epoch;
+    private AIProvider provider;
+    private final Set<String> inFlight=new HashSet<>();
+    private int reading,writing,limit=WRITERS;
     private boolean cooling;
     final Map<String,String> failures=new HashMap<>();
     String blocked="";
@@ -42,33 +43,33 @@ final class SummaryQueue {
         });
     }
 
-    boolean configured(){return !key.isEmpty();}
-    private volatile int keyGeneration;
+    boolean configured(){return provider!=null;}
+    boolean enabled(){return configured() && blocked.isEmpty() && !app.closed;}
+    // Resolve on the UI thread. Task routing can later be changed without altering consumers.
+    AIProvider providerFor(AIProvider.Task task){return enabled()?provider:null;}
+    private volatile int generation;
     Runnable plan(String text,java.util.function.Consumer<Browse> done){
-        final int token=keyGeneration;
-        final String secret=key;
-        boolean allowed=enabled();
+        final int token=generation;
+        AIProvider selected=providerFor(AIProvider.Task.SEARCH);
         return ()->{
             Browse result=null;
-            if(allowed && token==keyGeneration){
-                try{result=app.api.intent(text,secret);}catch(Exception ignored){}
+            if(selected!=null && token==generation){
+                try{result=app.api.intent(text,selected);}catch(Exception ignored){}
             }
-            done.accept(result!=null && token==keyGeneration?result:Browse.fallback(text));
+            if(token==generation)done.accept(result!=null?result:Browse.fallback(text));
         };
     }
     Runnable suggestions(String text,java.util.function.Consumer<Map<String,String>> done){
-        final String secret=key;
-        int generation=keyGeneration;
-        boolean allowed=enabled();
+        final int token=generation;
+        AIProvider selected=providerFor(AIProvider.Task.TOPICS);
         return ()->{
             Map<String,String> result=new LinkedHashMap<>();
-            if(allowed && generation==keyGeneration){
-                try{result.putAll(app.api.suggested(text,secret));}catch(Exception ignored){}
+            if(selected!=null && token==generation){
+                try{result.putAll(app.api.suggested(text,selected));}catch(Exception ignored){}
             }
-            if(generation==keyGeneration)done.accept(result);
+            if(token==generation)done.accept(result);
         };
     }
-    boolean enabled(){return configured() && blocked.isEmpty() && !app.closed;}
     boolean pending(Project p){return jobs.containsKey(p.summaryId());}
     boolean idle(){return jobs.isEmpty() && reading==0 && writing==0;}
     String status(Project p){
@@ -80,14 +81,16 @@ final class SummaryQueue {
         return job.previous==null?"等待生成…":"等待重新解释…";
     }
 
-    void reset(String secret){
-        epoch++;
-        keyGeneration++;
+    void reset(AIProvider next){
+        generation++;
+        if(provider!=null && provider!=next)provider.cancel();
         for(Job job:jobs.values())job.cancelled=true;
         jobs.clear();
         failures.clear();
-        key=secret;
-        limit=WRITERS;
+        provider=next;
+        limit=next==null?WRITERS:next.parallelism();
+        // Don't automatically repeat a request that may already have been billed.
+        for(String id:inFlight)failures.put(id,"上次生成已中断，点击重试");
         blocked="";
         cooling=false;
         // Existing requests may have left the device. Their callbacks only
@@ -95,7 +98,7 @@ final class SummaryQueue {
     }
 
     void close(){
-        reset("");
+        reset(null);
         documents.shutdownNow();
         writers.shutdownNow();
     }
@@ -121,6 +124,10 @@ final class SummaryQueue {
 
     void request(Project p,String previous,boolean manual){
         if(!enabled())return;
+        if(inFlight.contains(p.summaryId()) && !pending(p)){
+            if(manual)app.say("正在结束上次请求，请稍后重试");
+            return;
+        }
         if(manual)failures.remove(p.summaryId());
         add(p,previous,manual);
         pump();
@@ -129,7 +136,7 @@ final class SummaryQueue {
     private void add(Project p,String previous,boolean manual){
         if(p.stars<0)return;
         String id=p.summaryId();
-        if((previous==null && app.state.summary(p)!=null) || failures.containsKey(id))return;
+        if(inFlight.contains(id) || (previous==null && app.state.summary(p)!=null) || failures.containsKey(id))return;
         Job job=jobs.get(id);
         if(job==null)jobs.put(id,new Job(p,previous,manual));
         else if(manual)job.manual=true;
@@ -169,7 +176,7 @@ final class SummaryQueue {
             Job here=current==null?null:jobs.get(current.summaryId());
             if(limit>1 && writing==limit-1 && !job.manual && here!=null
                     && (here.phase==Phase.READING || here.phase==Phase.WAITING))break;
-            write(job,key);
+            write(job,providerFor(job.previous==null?AIProvider.Task.SUMMARY:AIProvider.Task.REWRITE));
         }
         while(reading<READERS){
             Job job=next(Phase.WAITING);
@@ -198,24 +205,26 @@ final class SummaryQueue {
         });
     }
 
-    private void write(Job job,String secret){
+    private void write(Job job,AIProvider selected){
+        inFlight.add(job.id);
         job.phase=Phase.WRITING;
         writing++;
         writers.execute(()->{
             Api.Article result=null;
             Api.Problem error=null;
             try{
-                if(!job.cancelled)result=app.api.summarize(job.project,secret,job.previous,job.evidence);
+                if(!job.cancelled)result=app.api.summarize(job.project,selected,job.previous,job.evidence);
             }catch(Api.Problem e){error=e;}
             catch(Exception e){error=new Api.Problem("摘要生成失败",0);}
             Api.Article article=result;
             Api.Problem problem=error;
-            app.host.post(()->finish(job,article,problem),0);
+            app.host.post(()->finish(job,selected,article,problem),0);
         });
     }
 
-    private void finish(Job job,Api.Article article,Api.Problem problem){
+    private void finish(Job job,AIProvider selected,Api.Article article,Api.Problem problem){
         writing--;
+        inFlight.remove(job.id);
         if(job.cancelled){pump();return;}
         if(problem!=null && problem.status==429 && enabled()){
             // Retry only explicit throttling rejections. A timeout may already
@@ -223,9 +232,9 @@ final class SummaryQueue {
             limit=Math.max(1,limit/2);
             if(!cooling){
                 cooling=true;
-                int token=epoch;
+                int token=generation;
                 app.host.post(()->{
-                    if(epoch!=token)return;
+                    if(generation!=token)return;
                     cooling=false;
                     pump();
                     app.host.draw();
@@ -239,8 +248,8 @@ final class SummaryQueue {
         }
         jobs.remove(job.id);
         if(problem==null){
-            app.acceptSummary(job.project,article);
-            if(!cooling && limit<WRITERS)limit++;
+            app.acceptSummary(job.project,article,selected.label());
+            if(!cooling && limit<provider.parallelism())limit++;
         }else{
             String message=problem.getMessage();
             failures.put(job.id,message);

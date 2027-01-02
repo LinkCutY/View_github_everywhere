@@ -120,15 +120,23 @@ public final class MainActivity extends Activity implements Host {
                 .setNegativeButton("取消",null).show();
     }
     public void prompt(String title,String hint,boolean secret,Consumer<String> accept){
+        input(title,hint,secret,"",accept);
+    }
+    public void edit(String title,String hint,String initial,Consumer<String> accept){
+        input(title,hint,false,initial,accept);
+    }
+    private void input(String title,String hint,boolean secret,String initial,Consumer<String> accept){
         if(title.startsWith("搜索")){searchDialog(title.contains("功能"),hint,accept);return;}
         EditText text=new EditText(new ContextThemeWrapper(this,dialogTheme()));
         text.setHint(hint);text.setSingleLine(true);
         text.setInputType(InputType.TYPE_CLASS_TEXT|(secret?InputType.TYPE_TEXT_VARIATION_PASSWORD:InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS));
         text.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        if(!secret){text.setText(initial);text.selectAll();}
         int padding=(int)(20*getResources().getDisplayMetrics().density);
         FrameLayout holder=new FrameLayout(this);
         holder.setPadding(padding,padding/2,padding,0);holder.addView(text);
-        AlertDialog dlg=new AlertDialog.Builder(this,dialogTheme()).setTitle(title).setView(holder)
+        AlertDialog dlg=new AlertDialog.Builder(this,dialogTheme()).setTitle(title)
+                .setMessage(secret || !initial.isEmpty()?hint:null).setView(holder)
                 .setPositiveButton(title.startsWith("搜索")?"搜索":secret?"保存":"确定",(d,i)->accept.accept(text.getText().toString())).setNegativeButton("取消",null).create();
         if(secret)dlg.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dlg.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);

@@ -18,6 +18,9 @@ interface Host {
     void copy(String url);
     void open(String url);
     void prompt(String title, String hint, boolean password, Consumer<String> accept);
+    default void edit(String title,String hint,String initial,Consumer<String> accept){
+        prompt(title,hint,false,accept);
+    }
     void confirm(String message, Runnable yes);
     String seal(String secret) throws Exception;
     String unseal(String encoded) throws Exception;

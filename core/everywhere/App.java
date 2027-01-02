@@ -5,7 +5,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 final class App {
-    static final int HOME=0, SAVED=1, HISTORY=2, SETTINGS=3, TAGS=4, DETAIL=5, CLOUD=6, HIDDEN=7, DATES=8;
+    static final int HOME=0, SAVED=1, HISTORY=2, SETTINGS=3, TAGS=4, DETAIL=5, CLOUD=6, HIDDEN=7, DATES=8, MODELS=9;
     String query="",savedTag="",tagText="",tagHint="";
     State discovery;
     Browse browse=Browse.home(),previousBrowse;
@@ -50,6 +50,7 @@ final class App {
     final State state;
     final ExecutorService feeds = worker(), disk = worker();
     final SummaryQueue summaries=new SummaryQueue(this);
+    final ModelSettings models=new ModelSettings(this);
     final ExecutorService local = worker(), documents=worker();
     private final Set<String> checkedDocs=new HashSet<>();
     private Project waitingDoc;
@@ -95,10 +96,7 @@ final class App {
             state.cardOffset=0;
         }
         updateBounds();
-        if (!state.sealedKey.isEmpty()) {
-            try { summaries.reset(host.unseal(state.sealedKey)); }
-            catch (Exception e) { say("无法解密，请重新填写 DeepSeek 密钥"); }
-        }
+        models.restore();
     }
 
     void launch() {
@@ -146,6 +144,7 @@ final class App {
         topicWorker.shutdownNow();
         files.shutdown();
         metadata.shutdownNow();
+        models.close();
         summaries.close();
         previews.close();
         documents.shutdownNow();
@@ -179,6 +178,10 @@ final class App {
 
     private void load(boolean restart, boolean jump) {
         if (closed || (loading && !restart)) return;
+        if(browse.kind==Browse.Kind.SMART && browse.terms.isEmpty()){
+            smart(query);
+            return;
+        }
         if(daily() && !restart && !state.feed.isEmpty()){
             if(!state.dailyKey.equals(dailyKey()))openDaily();
             return;
@@ -247,6 +250,7 @@ final class App {
 
     void go(int dest) {
         if (closed) return;
+        if(page==MODELS && dest!=MODELS)models.leave();
         if (dest == TAGS) {
             clearSuggestions();
             tagParent = page == SETTINGS ? SETTINGS : HOME;
@@ -275,6 +279,7 @@ final class App {
             exitSearch();return true;
         }
         if(page==SAVED && !savedTag.isEmpty()){filterSaved("");return true;}
+        if(page==MODELS){models.back();return true;}
         if(page==CLOUD){go(SAVED);return true;}
         if(page==HIDDEN){go(SETTINGS);return true;}
         if (page == TAGS) go(tagParent);
@@ -459,28 +464,18 @@ final class App {
         persist();
     }
 
-    void promptKey() {
-        host.prompt("DeepSeek 接口密钥", "sk-…", true, value -> {
-            String secret = value.trim();
-            if (!secret.matches("[!-~]{8,256}")) { say("请输入有效的接口密钥"); return; }
-            try { state.sealedKey = host.seal(secret); }
-            catch (Exception e) { say("系统无法安全保存密钥，请重试"); return; }
-            summaries.reset(secret);
-            persist();
-            say(state.prefetch?"密钥已加密保存，将预生成本批摘要":"密钥已加密保存，停留阅读时生成摘要");
-            prepareBatch();
-            focus();
-        });
-    }
-
-    void clearKey() {
-        host.confirm("移除本机的 DeepSeek 密钥？已生成的摘要会保留。", () -> {
-            state.sealedKey="";
-            summaries.reset("");
-            persist();
-            say("已移除密钥");
-            focus();
-        });
+    void modelChanged(AIProvider next){
+        summaries.reset(next);
+        clearSuggestions();
+        if(planning){
+            ++requestId;
+            loading=planning=false;
+            error="模型已切换，请重新提交搜索";
+        }
+        persist();
+        prepareBatch();
+        focus();
+        host.draw();
     }
 
     void prefetch(boolean enabled){
@@ -500,17 +495,20 @@ final class App {
     }
 
     void explainAgain(Project p){
-        if(!summaries.enabled()){go(SETTINGS);return;}
+        AIProvider model=summaries.providerFor(AIProvider.Task.REWRITE);
+        if(model==null){go(SETTINGS);return;}
         if(summaries.pending(p)){say("已安排重新解释，请稍候");return;}
         String previous=state.summary(p);
         if(previous==null){retry(p);return;}
-        host.confirm("请 DeepSeek 换个具体场景重新解释？会再次计费，生成成功后替换原摘要。",()->{
+        host.confirm("用 "+model.label()+" 重新解释？会发送旧摘要和公开资料，可能再次计费。成功后替换原摘要。",()->{
+            if(summaries.providerFor(AIProvider.Task.REWRITE)!=model)return;
             summaries.request(p,previous,true);
             host.draw();
         });
     }
 
-    void acceptSummary(Project p,Api.Article article){
+    void acceptSummary(Project p,Api.Article article,String source){
+        state.summarySources.put(p.summaryId(),source);
         state.summaries.put(p.summaryId(),article.summary);
         state.saveTranslation(p,article.intro);
         state.translatedTags.putAll(article.topics);
@@ -522,7 +520,8 @@ final class App {
             for(Project item:state.feed){keep.add(item.summaryId());keep.add(item.version());}
             Iterator<String> iterator=state.summaries.keySet().iterator();
             while(iterator.hasNext() && state.summaries.size()>800){
-                if(!keep.contains(iterator.next()))iterator.remove();
+                String id=iterator.next();
+                if(!keep.contains(id)){iterator.remove();state.summarySources.remove(id);}
             }
         }
         // Several responses often arrive together. Paint each one immediately,
@@ -547,7 +546,7 @@ final class App {
     }
 
     void customTag(){
-        String hint=summaries.enabled()?"例如 想用手机识别花草。内容会发给 DeepSeek 分析。":"输入兴趣或话题名。设置密钥后可用 AI 联想。";
+        String hint=summaries.enabled()?"例如，想用手机识别花草。内容会发送给默认模型。":"输入兴趣或话题名。启用模型后可用 AI 联想。";
         host.prompt("补充兴趣标签",hint,false,this::suggest);
     }
     void suggest(String input){
@@ -557,7 +556,7 @@ final class App {
         tagText=text;scroll=0;suggesting=true;
         List<String> localTags=Topics.local(text);
         suggestions.addAll(localTags);
-        tagHint=summaries.enabled()?"DeepSeek 正在分析兴趣…":"正在查找 GitHub 话题…";
+        tagHint=summaries.enabled()?"AI 正在分析兴趣…":"正在查找 GitHub 话题…";
         host.draw();
         int token=suggestionId;
         topicWorker.execute(summaries.suggestions(text,ai->{
@@ -636,7 +635,7 @@ final class App {
         host.prompt("搜索项目 · 支持模糊匹配","输入关键词、作者/项目名或 #话题",false,this::search);
     }
     void promptSmart(){
-        String hint=summaries.enabled()?"例如，给视频生成字幕。需求将发送给 DeepSeek，关键词用于 GitHub 搜索":"未配置可用密钥，将按关键词搜索 GitHub。例如，图片识别";
+        String hint=summaries.enabled()?"例如，给视频生成字幕。需求将发给默认模型，关键词用于 GitHub 搜索":"未启用模型，将按关键词搜索 GitHub。例如，图片识别";
         host.prompt("搜索你需要的功能",hint,false,this::smart);
     }
     void smart(String input){

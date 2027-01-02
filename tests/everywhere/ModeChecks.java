@@ -17,7 +17,7 @@ final class ModeChecks {
         List<String> terms=new ArrayList<>();
         int plans,docs;
         @Override String request(String url,String type,String key,String body,int max)throws IOException{
-            if(url.equals(DEEPSEEK) && body.contains("GitHub 开源项目搜索计划")){
+            if(url.equals(Checks.DEEPSEEK) && body.contains("GitHub 开源项目搜索计划")){
                 check(key.equals("sk-example") && body.contains("字幕"),"search key routing");
                 plans++;
                 String text="{\"queries\":[\"subtitle editor\",\"#subtitles\",\"user:example\",\"https://bad\"],\"signals\":[\"subtitle\",\"offline\",\"subtitles\"]}";
@@ -97,13 +97,13 @@ final class ModeChecks {
         check(a.current()==search && a.query.equals("pythno"),"nested search back");
         a.home();h.idle(a);
         a.state.prefetch=false;
-        a.summaries.reset("sk-example");
+        a.summaries.reset(Checks.official(api));
         a.smart("给视频制作离线字幕");
         a.topicWorker.submit(()->{}).get();h.process();h.idle(a);
         check(a.browse.kind==Browse.Kind.SMART && a.browse.terms.size()==2 && api.plans==1 && a.current().description.contains("Offline"),"AI intent & ranking");
         a.append();h.idle(a);
         check(api.plans==1,"no repeat billing per page");
-        a.summaries.reset("");
+        a.summaries.reset(null);
         a.smart("图片识别");a.topicWorker.submit(()->{}).get();h.process();h.idle(a);
         check(api.plans==1 && !a.browse.hint.isEmpty(),"keyless fallback");
         a.home();h.idle(a);

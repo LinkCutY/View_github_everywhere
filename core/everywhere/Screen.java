@@ -72,6 +72,7 @@ final class Screen {
             switch(a.page) {
                 case TAGS: content=tags();break;
                 case SETTINGS: content=settings();break;
+                case MODELS: content=new AISettingsPanel(this).paint();break;
                 case DETAIL: content=detail();break;
                 case CLOUD: content=cloud();break;
                 case HIDDEN: content=hidden();break;
@@ -105,7 +106,7 @@ final class Screen {
         for(int i=0;i<4;i++){
             int tab=i;
             float by= i==3?h-73:100+i*56;
-            boolean selected=a.page==i || a.page==DETAIL && a.parent==i;
+            boolean selected=a.page==i || a.page==MODELS && i==SETTINGS || a.page==DETAIL && a.parent==i;
             boolean over=area(14,by,nav-28,47,()->a.go(tab));
             if(selected||over)d.box(14,by,nav-28,47,13,selected?TINT:BG);
             int color=selected?PURPLE:SOFT;
@@ -137,9 +138,10 @@ final class Screen {
         area(16,h-150,nav-32,64,()->a.go(SETTINGS));
         d.box(16,h-150,nav-32,64,14,a.dark?TINT:0xfff6f5ff);
         d.icon("ai",29,h-131,22,PURPLE);
-        d.text("DeepSeek",59,h-124,14,true,TEXT);
+        ModelProfile selected=a.models.active();
+        d.text(selected==null?"AI 模型":selected.kind.title,59,h-124,14,true,TEXT);
         d.dot(63,h-106,3.5f,active?0xff25ad89:0xffac9fcf);
-        d.text(active?"已配置密钥":a.configured()?"请检查密钥":"配置接口密钥",73,h-102,12,false,SOFT);
+        d.text(d.fit(selected==null?"管理模型":active?selected.model:"已暂停",nav-96,12,false),73,h-102,12,false,SOFT);
     }
 
     void bar(){
@@ -148,7 +150,7 @@ final class Screen {
         for(int i=0;i<4;i++){
             int tab=i;
             float mx=w*(i+.5f)/4;
-            boolean active=a.page==i || (a.page==DETAIL && a.parent==i) || (a.page==TAGS && i==3);
+            boolean active=a.page==i || (a.page==DETAIL && a.parent==i) || ((a.page==TAGS || a.page==MODELS) && i==3);
             area(mx-w/8,h-62,w/4,62,()->a.go(tab));
             d.icon(ICONS[i],mx-11,h-54,22,active?PURPLE:FAINT);
             d.mid(labels[i],mx,h-12,12,active,active?PURPLE:SOFT);
@@ -164,7 +166,7 @@ final class Screen {
         } else if(phone && a.page==HOME){
             d.logo(tx,mid-16,32);tx+=42;
         }
-        String heading=searching?(a.daily()?"每日精选":a.random()?"随机漫游":a.browse.kind==Browse.Kind.SIMILAR?"相似项目":
+        String heading=a.page==MODELS?a.models.title():searching?(a.daily()?"每日精选":a.random()?"随机漫游":a.browse.kind==Browse.Kind.SIMILAR?"相似项目":
                 a.browse.kind==Browse.Kind.SMART?"需求匹配":phone?"搜索":"搜索结果"):phone && a.page==HOME?"GitHubEverywhere":NAMES[a.page];
         boolean brand=phone && a.page==HOME && !searching;
         if(brand){
@@ -534,8 +536,8 @@ final class Screen {
         String label=explained?"能做什么":a.factsOnly(p)?"项目信息":a.state.translations.containsKey(p.translationId())?"简介译文":"项目简介";
         boolean rewrite=has && a.configured();
         String progress=a.summaries.status(p),blocked=a.summaries.blocked;
-        String hint=p.stars<0?"补全资料":!progress.isEmpty()?progress:rewrite?(!blocked.isEmpty()?"检查密钥":"讲具体点"):
-                has?"DeepSeek":fetching?"正在读文档…":!a.configured()?"启用智能摘要":!blocked.isEmpty()?blocked:
+        String hint=p.stars<0?"补全资料":!progress.isEmpty()?progress:rewrite?(!blocked.isEmpty()?"检查模型":"讲具体点"):
+                has?"已缓存":fetching?"正在读文档…":!a.configured()?"启用智能摘要":!blocked.isEmpty()?blocked:
                 a.summaries.failures.containsKey(p.summaryId())?"重新生成":"生成摘要";
         d.icon("ai",left,baseline-16,20,PURPLE);
         d.text(label,left+27,baseline,15,true,TEXT);
@@ -866,33 +868,7 @@ final class Screen {
         d.box(left+inner-45,top+122,45,25,13,a.state.previews?ACCENT:FAINT);
         d.dot(left+inner-(a.state.previews?13:32),top+134.5f,9.5f,WHITE);
         top+=191;
-        List<String> info=d.wrap("配置密钥后，会将公开简介和文档节选发给 DeepSeek，生成中文说明和用法示例。密钥仅在本机加密保存。未配置时使用本机翻译。",inner,14,12);
-        List<String> cost=d.wrap(a.state.prefetch?"每批约 20 个项目，优先生成正在看的卡片。未读项目也会计费，已有摘要直接复用。":
-            "在卡片上停留约 0.65 秒后才生成摘要。已发出的请求仍会计费。",inner,13,10);
-        float ph=219+info.size()*23+cost.size()*21;
-        panel(x,top,cw,ph,19);
-        d.icon("ai",left,top+24,23,PURPLE);d.text("DeepSeek 摘要",left+33,top+42,18,true,TEXT);
-        String status=!a.summaries.blocked.isEmpty()?"已暂停":a.configured()?"已配置":"未配置";
-        d.right(status,left+inner,top+41,13,true,!a.summaries.blocked.isEmpty()?RED:a.configured()?(a.dark?0xff6de0b6:0xff239574):SOFT);
-        float ty=top+76;
-        for(String s:info){d.text(s,left,ty,14,false,SOFT);ty+=23;}
-        float half=(inner-8)/2;
-        for(int i=0;i<2;i++){
-            boolean batch=i==0,selected=batch==a.state.prefetch;
-            float px=left+i*(half+8);
-            boolean hover=area(px,ty,half,40,()->a.prefetch(batch));
-            d.box(px,ty,half,40,11,selected?TINT:hover?EDGE:BG);
-            d.mid(batch?"整批预生成":"停留时生成",px+half/2,ty+25,14,true,selected?PURPLE:SOFT);
-            if(selected && half>124)d.icon("check",px+half/2-58,ty+12,16,PURPLE);
-        }
-        ty+=64;
-        for(String s:cost){d.text(s,left,ty,13,false,SOFT);ty+=21;}
-        button(left,ty+12,Math.min(176,inner-64),44,a.configured()?"更换密钥":"填写接口密钥","key",true,a::promptKey);
-        if(a.configured()){
-            area(left+inner-58,ty+12,58,44,a::clearKey);
-            d.right("移除",left+inner,ty+39,14,true,RED);
-        }
-        top+=ph+18;
+        top=new AISettingsPanel(this).overview(top);
         boolean system=a.host.supportsSystemHosts();
         GitHubAccess access=a.api.access;
         Map<String,String> routes=access.current();
@@ -951,7 +927,7 @@ final class Screen {
         List<String> topics=d.wrap(String.join("  ·  ",labels),inner,14,60);
         float content=top+27;
         int picture=mediaHeight(p,inner);
-        float size=334+picture+body.size()*27+names.size()*28+topics.size()*23+exampleHeight(examples)+(original.isEmpty()?0:50+original.size()*25);
+        float size=334+(ai==null?0:23)+picture+body.size()*27+names.size()*28+topics.size()*23+exampleHeight(examples)+(original.isEmpty()?0:50+original.size()*25);
         panel(x,top,cw,size,20);
         for(String line:names){d.text(line,left,content+16,20,false,TEXT);content+=28;}
         stats(p,left,content+25,inner);content+=58;
@@ -963,6 +939,11 @@ final class Screen {
         if(picture>0){media(p,left,content-7,inner,picture-11);content+=picture;}
         content+=20;
         summaryLabel(p,left,content,inner);content+=33;
+        if(ai!=null){
+            String source=a.state.summarySources.getOrDefault(p.summaryId(),"旧版或导入的摘要");
+            d.text(d.fit("摘要来源  "+source,inner,12,false),left,content-6,12,false,SOFT);
+            content+=23;
+        }
         for(String line:body){d.text(line,left,content,16,false,TEXT);content+=27;}
         example(left,content-5,inner,examples);
         content+=exampleHeight(examples);

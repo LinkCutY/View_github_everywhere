@@ -31,7 +31,7 @@ final class FeatureChecks {
         }
         @Override List<String> githubTopics(String key){return Arrays.asList("object-detection","computer-vision");}
         @Override String request(String url,String type,String key,String body,int max)throws IOException{
-            if(DEEPSEEK.equals(url) && body.contains("话题推荐助手")){
+            if(Checks.DEEPSEEK.equals(url) && body.contains("话题推荐助手")){
                 check("sk-example".equals(key) && body.contains("照片"),"topic request");
                 String payload="{\"topics\":{\"image-recognition\":\"图像识别\",\"../bad\":\"错误\"}}";
                 return "{\"choices\":[{\"message\":{\"content\":"+State.GSON.toJson(payload)+"}}]}";
@@ -108,14 +108,14 @@ final class FeatureChecks {
         check(counts.get("python")>=20,"tag frequency");
         a.filterSaved("python");
         check(a.savedItems().size()==counts.get("python"),"filter word cloud");
-        a.go(App.TAGS);a.summaries.reset("sk-example");
+        a.go(App.TAGS);a.summaries.reset(Checks.official(api));
         a.suggest("我想识别照片里的物体");a.topicWorker.submit(()->{}).get(4,TimeUnit.SECONDS);h.process();
         check(a.suggestions.contains("image-recognition") && a.suggestions.contains("object-detection")
                 && !a.suggestions.contains("../bad") && !a.draft.contains("image-recognition"),"topic suggestions");
         check(Topics.ALL.size()>150 && Topics.local("图片").contains("image-generation"),"expanded topics");
         render(ui,"suggest",390,825);
         a.clearSuggestions();render(ui,"tags-phone",390,825);
-        a.summaries.reset("");
+        a.summaries.reset(null);
         a.block(a.current());
         a.close();
         State disk=State.read(home);

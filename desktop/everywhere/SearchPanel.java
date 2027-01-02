@@ -119,10 +119,11 @@ final class SearchPanel extends JPanel {
         Dimension size=new Dimension(w,h);b.setPreferredSize(size);b.setMinimumSize(size);b.setMaximumSize(size);
         b.addActionListener(e->action.run());return b;
     }
-    static void show(Component owner,String title,String hint,boolean secret,boolean dark,Consumer<String> accept){
+    static void show(Component owner,String title,String hint,boolean secret,boolean dark,String initial,Consumer<String> accept){
         JDialog dialog=new JDialog(SwingUtilities.getWindowAncestor(owner),title,Dialog.ModalityType.APPLICATION_MODAL);
         dialog.setUndecorated(true);
         SearchPanel panel=new SearchPanel(title,hint,secret,dark,accept,dialog::dispose);
+        if(!secret){panel.field.setText(initial);panel.field.selectAll();}
         dialog.setContentPane(panel);dialog.pack();
         if(dialog.getGraphicsConfiguration().getDevice().isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.TRANSLUCENT))
             dialog.setShape(new java.awt.geom.RoundRectangle2D.Double(0,0,dialog.getWidth(),dialog.getHeight(),30,30));

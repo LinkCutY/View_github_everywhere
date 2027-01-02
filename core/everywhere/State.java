@@ -19,7 +19,10 @@ final class State {
     int position;
     // Preserve the topmost card independently of the project being read.
     int firstCard=-1, cardOffset;
-    String sealedKey = "";
+    String sealedKey = ""; // 2.0.0 import only
+    ArrayList<ModelProfile> models=new ArrayList<>();
+    String defaultModel="";
+    LinkedHashMap<String,String> summarySources=new LinkedHashMap<>();
     boolean prefetch = true;
     boolean previews = true;
     int theme;
@@ -76,6 +79,18 @@ final class State {
             s.translations.values().removeIf(value -> !Chinese.readable(value));
             s.guides.values().removeIf(value -> !Chinese.readable(value));
             s.translatedTags.values().removeIf(value -> !Chinese.readable(value));
+            if(s.models==null)s.models=new ArrayList<>();
+            s.models.removeIf(m->m==null || m.id==null || m.kind==null || m.base==null || m.model==null || m.sealed==null);
+            if(s.defaultModel==null)s.defaultModel="";
+            if(s.summarySources==null)s.summarySources=new LinkedHashMap<>();
+            if(s.sealedKey!=null && !s.sealedKey.isEmpty() && s.models.isEmpty()){
+                ModelProfile old=new ModelProfile(ModelProfile.Kind.DEEPSEEK);
+                old.sealed=s.sealedKey;
+                s.models.add(old);
+                s.defaultModel=old.id;
+                s.sealedKey="";
+            }
+            s.summarySources.keySet().retainAll(s.summaries.keySet());
             return s;
         }
     }
@@ -109,6 +124,9 @@ final class State {
         s.firstCard=firstCard;
         s.cardOffset=cardOffset;
         s.sealedKey = sealedKey;
+        for(ModelProfile m:models)s.models.add(new ModelProfile(m));
+        s.defaultModel=defaultModel;
+        s.summarySources.putAll(summarySources);
         s.prefetch = prefetch;
         s.previews=previews;s.theme=theme;
         s.daily.addAll(daily);s.dailyKey=dailyKey;
